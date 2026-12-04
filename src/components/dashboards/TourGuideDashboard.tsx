@@ -45,6 +45,8 @@ interface TourGuideDashboardProps {
   onUpdateDestinationCondition: (destId: string, liveCondition: string) => void;
   communityPosts: CommunityPost[];
   onAddReply: (postId: string, text: string) => void;
+  controlledTab?: GuideTab;
+  onTabChange?: (tab: GuideTab) => void;
 }
 
 const CHECKPOST_PROCEDURES = [
@@ -86,8 +88,15 @@ export function TourGuideDashboard({
   onUpdateDestinationCondition,
   communityPosts,
   onAddReply,
+  controlledTab,
+  onTabChange,
 }: TourGuideDashboardProps) {
-  const [activeTab, setActiveTab] = useState<GuideTab>('overview');
+  const [internalTab, setInternalTab] = useState<GuideTab>('overview');
+  const activeTab = controlledTab ?? internalTab;
+  const setActiveTab = (tab: GuideTab) => {
+    setInternalTab(tab);
+    onTabChange?.(tab);
+  };
   const [bookingFilter, setBookingFilter] = useState<
     'All' | 'Requested' | 'Countered' | 'Confirmed' | 'Completed'
   >('All');

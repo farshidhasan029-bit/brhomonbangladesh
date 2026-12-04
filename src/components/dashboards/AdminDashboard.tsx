@@ -71,6 +71,8 @@ interface AdminDashboardProps {
   onModeratePost: (id: string) => void;
   onAddAdminReply: (postId: string, text: string) => void;
   auditLog: AdminAuditEntry[];
+  controlledTab?: AdminTab;
+  onTabChange?: (tab: AdminTab) => void;
 }
 
 export function AdminDashboard({
@@ -97,8 +99,15 @@ export function AdminDashboard({
   onModeratePost,
   onAddAdminReply,
   auditLog,
+  controlledTab,
+  onTabChange,
 }: AdminDashboardProps) {
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [internalTab, setInternalTab] = useState<AdminTab>('overview');
+  const activeTab = controlledTab ?? internalTab;
+  const setActiveTab = (tab: AdminTab) => {
+    setInternalTab(tab);
+    onTabChange?.(tab);
+  };
 
   // Guide KYC filter & onboard drawer
   const [guideStatusFilter, setGuideStatusFilter] = useState<
