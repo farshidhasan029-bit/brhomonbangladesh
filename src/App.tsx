@@ -190,9 +190,18 @@ export default function App() {
 
   // Shared live platform state synced across Traveler, Tour Guide & Admin dashboards
   const [destinations, setDestinations] = usePersistentState<Destination[]>(
-    'brhomonbd_destinations_v3',
+    'brhomonbd_destinations_v4',
     DESTINATIONS
   );
+
+  useEffect(() => {
+    setDestinations((prev) =>
+      DESTINATIONS.map((d) => {
+        const found = prev.find((p) => p.id === d.id);
+        return found && found.image ? { ...d, image: found.image } : d;
+      })
+    );
+  }, []);
   const [selectedTripIds, setSelectedTripIds] = usePersistentState<string[]>(
     'brhomonbd_selected_trips_v1',
     ['sajek-valley', 'tanguar-haor']

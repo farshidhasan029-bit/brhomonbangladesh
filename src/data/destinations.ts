@@ -607,8 +607,8 @@ export const DESTINATIONS: Destination[] = [
     leaveNoTrace: 'Zero soap/shampoo in Sangu & Remakri streams; pack out all snack wrappers.',
     transitFromDhaka: '8.5h Bus + 4h 4x4 Jeep + 2.5h Trawler',
     maxGroupSize: 10,
-    image: null,
-    imageAlt: 'Topographic expedition card for Nafakhum waterfall in Thanchi, Bandarban',
+    image: '/src/assets/images/nafakhum_waterfall_1796371566266.jpg',
+    imageAlt: 'Nafakhum waterfall rushing over river boulders in the lush green Sangu river canyon of Thanchi Bandarban',
     kicker: 'Sangu River Canyon · Thanchi',
     summary:
       'Ride a wooden engine trawler up the boulder-strewn Sangu River past Raja Pathor to Remakri, then trek through Marma hamlets to the thundering cascade of Nafakhum.',
@@ -684,8 +684,8 @@ export const DESTINATIONS: Destination[] = [
     leaveNoTrace: 'Zero coral collection or purchase; carry a cloth bag and stainless bottle.',
     transitFromDhaka: '10h Bus/Rail + 2.5h Bay Cruiser',
     maxGroupSize: 14,
-    image: null,
-    imageAlt: 'Topographic coastal card for Saint Martins Island in Teknaf, Bay of Bengal',
+    image: '/src/assets/images/saint_martins_coral_1796371566149.jpg',
+    imageAlt: 'Saint Martin coral island beach with crystal turquoise Bay of Bengal water, white coral sand, and swaying green coconut palms',
     kicker: 'Only Coral Island of Bangladesh',
     summary:
       'Sail across the Naf River estuary to Bangladesh’s southernmost coral reef island for low-tide walks to Chera Dwip, starlit west-beach skies, and plastic-free cycling.',
@@ -761,8 +761,8 @@ export const DESTINATIONS: Destination[] = [
     leaveNoTrace: 'Keep red crab habitats undisturbed along Gangamati shoreline; carry reusable cups.',
     transitFromDhaka: '6h Padma Bridge Coach · or Overnight Sadarghat Launch',
     maxGroupSize: 16,
-    image: null,
-    imageAlt: 'Topographic coastal archive card for Kuakata Beach and Fatrar Char in Barishal Division',
+    image: '/src/assets/images/kuakata_beach_1796371567371.jpg',
+    imageAlt: 'Kuakata Sea Beach at sunset with glowing golden waves on wet sand and colorful fishing boats',
     kicker: 'Daughter of the Sea · Barishal Coastal Belt',
     summary:
       'Witness uninterrupted Bay of Bengal sunrise and sunset from one shoreline, cross to Fatrar Char’s western Sundarbans mangrove pocket by trawler, and visit Rakhaine weaving villages.',

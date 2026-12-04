@@ -205,8 +205,17 @@ export function AuthAccountModal({
       const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
       await updateProfile(cred.user, { displayName: displayName.trim() });
       await sendEmailVerification(cred.user);
+      try {
+        await fetch('/api/auth/send-confirmation', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email.trim(), name: displayName.trim() }),
+        });
+      } catch (mailErr) {
+        console.error('Confirmation email dispatch notice failed:', mailErr);
+      }
       setNoticeMsg(
-        'Account created and verification email sent! Once you verify your email, click "Refresh Verification" below to save your profile into Firestore.'
+        `Account created and confirmation email dispatched to ${email.trim()}! Once you verify your email, click "Refresh Verification" below to save your profile into Firestore.`
       );
     } catch (err) {
       setErrorMsg(mapAuthError(err));

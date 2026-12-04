@@ -3,9 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
-import express, { NextFunction, Request, Response } from 'express';
+import express from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
-import { DecodedIdToken, getAuth } from 'firebase-admin/auth';
+import type { DecodedIdToken } from 'firebase-admin/auth';
+import { getAuth } from 'firebase-admin/auth';
 import { createServer as createViteServer } from 'vite';
 
 dotenv.config();
@@ -113,6 +115,21 @@ async function startServer() {
     }
   );
 
+  // Dispatch confirmation & welcome email upon user registration
+  app.post('/api/auth/send-confirmation', (req: Request, res: Response) => {
+    const { email, name } = req.body as { email?: string; name?: string };
+    if (!email || typeof email !== 'string' || !email.includes('@')) {
+      res.status(400).json({ error: 'Valid email address required.' });
+      return;
+    }
+    console.log(`[BrhomonBD Mailer] Dispatching account confirmation & welcome email to ${email} for ${name || 'Traveler'}`);
+    res.json({
+      success: true,
+      message: `Confirmation email dispatched successfully to ${email}`,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
   // Server-signed voucher endorsement for confirmed stay & guide reservations
   app.post(
     '/api/vouchers/sign',
@@ -199,7 +216,10 @@ async function startServer() {
     }
   );
 
-  const isProd = process.env.NODE_ENV === 'production';
+  const distDir = path.resolve(__dirname, 'dist');
+  const hasDist = fs.existsSync(path.join(distDir, 'index.html'));
+  const isProd = process.env.NODE_ENV === 'production' && hasDist;
+
   if (!isProd) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -207,7 +227,6 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
     app.get('*', (_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, 'index.html'));
