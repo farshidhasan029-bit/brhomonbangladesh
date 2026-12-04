@@ -69,6 +69,7 @@ export function AuthAccountModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [showEmailConsoleTip, setShowEmailConsoleTip] = useState(false);
+  const [unauthorizedDomainHost, setUnauthorizedDomainHost] = useState<string | null>(null);
 
   // Login / Registration Fields
   const [email, setEmail] = useState('');
@@ -119,6 +120,11 @@ export function AuthAccountModal({
 
   const mapAuthError = (err: unknown): string => {
     const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('auth/unauthorized-domain')) {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'your domain';
+      setUnauthorizedDomainHost(host);
+      return `This domain (${host}) is not authorized for Google Sign-In in Firebase.`;
+    }
     if (msg.includes('auth/operation-not-allowed')) {
       setShowEmailConsoleTip(true);
       return 'Email/Password sign-in is not yet enabled in Firebase Console. Enable it in Authentication -> Sign-in method, or use Google Sign-In below.';
@@ -362,6 +368,21 @@ export function AuthAccountModal({
         {errorMsg && (
           <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800 space-y-1.5">
             <p className="font-medium">{errorMsg}</p>
+            {unauthorizedDomainHost && (
+              <div className="pt-2 border-t border-red-200/60 text-[11px] text-red-900 space-y-1">
+                <p>
+                  To allow Google Sign-In from <strong>{unauthorizedDomainHost}</strong>, add it to your Firebase Authorized Domains:
+                </p>
+                <a
+                  href="https://console.firebase.google.com/project/apt-transit-dr8gb/authentication/settings"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block underline font-semibold text-red-950 hover:text-red-700"
+                >
+                  Open Firebase Console &rarr; Authentication &rarr; Settings &rarr; Authorized Domains
+                </a>
+              </div>
+            )}
             {showEmailConsoleTip && (
               <p className="text-[11px] text-red-700">
                 Firebase Console path:{' '}
