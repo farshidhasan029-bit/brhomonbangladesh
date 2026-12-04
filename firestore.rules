@@ -1,0 +1,655 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerified() && uid is string && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'farshidhasan722@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Connection Probe Document (no PII, non-wildcard single document)
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserPublic(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'homeDivision', 'verifiedBadge', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'homeDivision', 'guideId', 'verifiedBadge', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && isBoundedString(data.displayName, 2, 120)
+        && data.role in ['traveler', 'guide']
+        && data.homeDivision in ['Dhaka', 'Chattogram', 'Sylhet', 'Khulna', 'Barishal', 'Rajshahi', 'Rangpur', 'Mymensingh']
+        && (!('guideId' in data) || (data.guideId is string && data.guideId.size() <= 128 && data.guideId.matches('^[a-zA-Z0-9_\\-]*$')))
+        && data.verifiedBadge is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'phone', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'phone', 'nidNumber', 'emergencyContactName',
+          'emergencyContactPhone', 'preferredMfsMethod', 'preferredMfsNumber',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && isBoundedString(data.email, 3, 160)
+        && isBoundedString(data.phone, 6, 24)
+        && (!('nidNumber' in data) || isBoundedString(data.nidNumber, 0, 40))
+        && (!('emergencyContactName' in data) || isBoundedString(data.emergencyContactName, 0, 120))
+        && (!('emergencyContactPhone' in data) || isBoundedString(data.emergencyContactPhone, 0, 24))
+        && (!('preferredMfsMethod' in data) || data.preferredMfsMethod in ['bKash', 'Nagad', 'Rocket', 'SSLCommerz', 'AamarPay'])
+        && (!('preferredMfsNumber' in data) || isBoundedString(data.preferredMfsNumber, 0, 24))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGuide(data, guideId) {
+      return data.keys().hasAll([
+        'id', 'ownerUid', 'name', 'nameBn', 'district', 'destinationId',
+        'specialty', 'languages', 'nidVerified', 'nidNumber',
+        'touristPoliceCleared', 'policeClearanceId', 'dailyRateBdt',
+        'packageRateBdt', 'packageLabel', 'rating', 'tripsCompleted',
+        'phone', 'availableThisWeek', 'status', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'name', 'nameBn', 'district', 'destinationId',
+          'specialty', 'languages', 'nidVerified', 'nidNumber',
+          'touristPoliceCleared', 'policeClearanceId', 'indigenousResidentBadge',
+          'communityCert', 'dailyRateBdt', 'packageRateBdt', 'packageLabel',
+          'rating', 'tripsCompleted', 'phone', 'availableThisWeek',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == guideId
+        && isValidId(data.ownerUid)
+        && isBoundedString(data.name, 2, 120)
+        && isBoundedString(data.nameBn, 2, 120)
+        && isBoundedString(data.district, 2, 120)
+        && isBoundedString(data.destinationId, 2, 128)
+        && isBoundedString(data.specialty, 2, 240)
+        && data.languages is list && data.languages.size() >= 1 && data.languages.size() <= 10 && data.languages[0] is string
+        && data.nidVerified is bool
+        && isBoundedString(data.nidNumber, 4, 40)
+        && data.touristPoliceCleared is bool
+        && isBoundedString(data.policeClearanceId, 4, 40)
+        && (!('indigenousResidentBadge' in data) || data.indigenousResidentBadge == null || isBoundedString(data.indigenousResidentBadge, 0, 120))
+        && (!('communityCert' in data) || data.communityCert == null || isBoundedString(data.communityCert, 0, 160))
+        && data.dailyRateBdt is number && data.dailyRateBdt >= 500 && data.dailyRateBdt <= 50000
+        && data.packageRateBdt is number && data.packageRateBdt >= 500 && data.packageRateBdt <= 200000
+        && isBoundedString(data.packageLabel, 2, 160)
+        && data.rating is number && data.rating >= 0 && data.rating <= 5
+        && data.tripsCompleted is number && data.tripsCompleted >= 0
+        && isBoundedString(data.phone, 6, 24)
+        && data.availableThisWeek is bool
+        && data.status in ['Active', 'Pending Review', 'Suspended']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStayBooking(data, bookingId) {
+      return data.keys().hasAll([
+        'id', 'userId', 'stayName', 'location', 'checkInDate', 'nights',
+        'includeMeals', 'paymentMethod', 'advancePaidBdt', 'totalBdt',
+        'transactionId', 'walletMasked', 'voucherCode', 'auditStatus',
+        'status', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'stayName', 'location', 'checkInDate', 'nights',
+          'includeMeals', 'paymentMethod', 'advancePaidBdt', 'totalBdt',
+          'transactionId', 'walletMasked', 'voucherCode', 'auditStatus',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == bookingId
+        && isValidId(data.userId)
+        && isBoundedString(data.stayName, 2, 160)
+        && isBoundedString(data.location, 2, 160)
+        && isBoundedString(data.checkInDate, 4, 20)
+        && data.nights is number && data.nights >= 1 && data.nights <= 60
+        && data.includeMeals is bool
+        && isBoundedString(data.paymentMethod, 2, 32)
+        && data.advancePaidBdt is number && data.advancePaidBdt >= 0 && data.advancePaidBdt <= 500000
+        && data.totalBdt is number && data.totalBdt >= 100 && data.totalBdt <= 1000000
+        && isBoundedString(data.transactionId, 4, 64)
+        && isBoundedString(data.walletMasked, 4, 32)
+        && isBoundedString(data.voucherCode, 4, 32)
+        && data.auditStatus in ['Pending Audit', 'Verified TXN', 'Flagged']
+        && data.status in ['Confirmed', 'Checked-In', 'Cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGuideBooking(data, bookingId) {
+      return data.keys().hasAll([
+        'id', 'userId', 'guideId', 'guideOwnerUid', 'guideName',
+        'travelerName', 'travelerPhone', 'tripDate', 'groupSize',
+        'meetupLocation', 'district', 'phone', 'packageType',
+        'offeredFeeBdt', 'rateBdt', 'status', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'guideId', 'guideOwnerUid', 'guideName',
+          'travelerName', 'travelerPhone', 'tripDate', 'groupSize',
+          'meetupLocation', 'district', 'phone', 'packageType',
+          'offeredFeeBdt', 'rateBdt', 'counterFeeBdt', 'counterNote',
+          'voucherCode', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == bookingId
+        && isValidId(data.userId)
+        && isValidId(data.guideId)
+        && isValidId(data.guideOwnerUid)
+        && isBoundedString(data.guideName, 2, 120)
+        && isBoundedString(data.travelerName, 2, 120)
+        && isBoundedString(data.travelerPhone, 6, 24)
+        && isBoundedString(data.tripDate, 4, 20)
+        && data.groupSize is number && data.groupSize >= 1 && data.groupSize <= 50
+        && isBoundedString(data.meetupLocation, 2, 160)
+        && isBoundedString(data.district, 2, 120)
+        && isBoundedString(data.phone, 6, 24)
+        && isBoundedString(data.packageType, 2, 160)
+        && data.offeredFeeBdt is number && data.offeredFeeBdt >= 500 && data.offeredFeeBdt <= 100000
+        && data.rateBdt is number && data.rateBdt >= 500 && data.rateBdt <= 100000
+        && (!('counterFeeBdt' in data) || (data.counterFeeBdt is number && data.counterFeeBdt >= 500 && data.counterFeeBdt <= 100000))
+        && (!('counterNote' in data) || isBoundedString(data.counterNote, 0, 240))
+        && (!('voucherCode' in data) || isBoundedString(data.voucherCode, 0, 32))
+        && data.status in ['Requested', 'Countered', 'Confirmed', 'Completed', 'Declined']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWithdrawal(data, wId) {
+      return data.keys().hasAll(['id', 'userId', 'guideId', 'method', 'accountNumber', 'amountBdt', 'timestamp', 'status', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'guideId', 'method', 'accountNumber', 'amountBdt', 'timestamp', 'status', 'createdAt'])
+        && isValidId(data.id) && data.id == wId
+        && isValidId(data.userId)
+        && isValidId(data.guideId)
+        && data.method in ['bKash', 'Nagad']
+        && isBoundedString(data.accountNumber, 6, 24)
+        && data.amountBdt is number && data.amountBdt >= 100 && data.amountBdt <= 200000
+        && isBoundedString(data.timestamp, 2, 32)
+        && data.status == 'Settled Instant'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTripQuote(data, quoteId) {
+      return data.keys().hasAll([
+        'id', 'userId', 'fullName', 'email', 'phone', 'departureHub',
+        'preferredMonth', 'travelers', 'comfortTier', 'destinations',
+        'totalBdt', 'status', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'fullName', 'email', 'phone', 'departureHub',
+          'preferredMonth', 'travelers', 'comfortTier', 'destinations',
+          'totalBdt', 'notes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == quoteId
+        && isValidId(data.userId)
+        && isBoundedString(data.fullName, 2, 120)
+        && isBoundedString(data.email, 3, 160)
+        && isBoundedString(data.phone, 6, 24)
+        && isBoundedString(data.departureHub, 2, 64)
+        && isBoundedString(data.preferredMonth, 2, 40)
+        && data.travelers is number && data.travelers >= 1 && data.travelers <= 50
+        && isBoundedString(data.comfortTier, 2, 80)
+        && data.destinations is list && data.destinations.size() >= 1 && data.destinations.size() <= 10 && data.destinations[0] is string
+        && data.totalBdt is number && data.totalBdt >= 500 && data.totalBdt <= 2000000
+        && (!('notes' in data) || isBoundedString(data.notes, 0, 600))
+        && data.status in ['Pending Dispatch', 'Itinerary Sent', 'Confirmed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWeatherAlert(data, alertId) {
+      return data.keys().hasAll(['id', 'region', 'severity', 'title', 'issuedBy', 'detail', 'updatedAt', 'isUrgentBroadcast', 'createdAt'])
+        && data.keys().hasOnly(['id', 'region', 'severity', 'title', 'issuedBy', 'detail', 'updatedAt', 'isUrgentBroadcast', 'createdAt'])
+        && isValidId(data.id) && data.id == alertId
+        && isBoundedString(data.region, 2, 120)
+        && data.severity in ['Advisory', 'Watch', 'Clear']
+        && isBoundedString(data.title, 2, 180)
+        && isBoundedString(data.issuedBy, 2, 120)
+        && isBoundedString(data.detail, 2, 600)
+        && isBoundedString(data.updatedAt, 2, 64)
+        && data.isUrgentBroadcast is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCommunityPost(data, postId) {
+      return data.keys().hasAll(['id', 'authorUid', 'author', 'badge', 'region', 'question', 'timestamp', 'replies', 'flagged', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'authorUid', 'author', 'badge', 'region', 'question', 'timestamp', 'replies', 'flagged', 'createdAt', 'updatedAt'])
+        && isValidId(data.id) && data.id == postId
+        && isValidId(data.authorUid)
+        && isBoundedString(data.author, 2, 120)
+        && isBoundedString(data.badge, 2, 64)
+        && isBoundedString(data.region, 2, 120)
+        && isBoundedString(data.question, 5, 600)
+        && isBoundedString(data.timestamp, 2, 64)
+        && data.replies is list && data.replies.size() <= 50
+        && (data.replies.size() == 0 || data.replies[0] is map)
+        && data.flagged is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStayListing(data, stayId) {
+      return data.keys().hasAll([
+        'id', 'name', 'nameBn', 'category', 'destinationId', 'locationLabel',
+        'pricePerNightBdt', 'advancePercent', 'generatorBackup', 'hotWaterGeyser',
+        'coupleFamilyFriendly', 'indigenousMealPackage', 'mealHighlight',
+        'roomsAvailable', 'hostName', 'acceptedMethods', 'approved', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'name', 'nameBn', 'category', 'destinationId', 'locationLabel',
+          'pricePerNightBdt', 'advancePercent', 'generatorBackup', 'hotWaterGeyser',
+          'coupleFamilyFriendly', 'indigenousMealPackage', 'mealHighlight',
+          'roomsAvailable', 'hostName', 'acceptedMethods', 'approved', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == stayId
+        && isBoundedString(data.name, 2, 160)
+        && isBoundedString(data.nameBn, 2, 160)
+        && data.category in ['Resort & Hotel', 'Eco-Cottage', 'Indigenous Homestay', 'Houseboat']
+        && isBoundedString(data.destinationId, 2, 128)
+        && isBoundedString(data.locationLabel, 2, 160)
+        && data.pricePerNightBdt is number && data.pricePerNightBdt >= 500
+        && data.advancePercent is number && data.advancePercent >= 10 && data.advancePercent <= 100
+        && data.generatorBackup is bool
+        && data.hotWaterGeyser is bool
+        && data.coupleFamilyFriendly is bool
+        && data.indigenousMealPackage is bool
+        && isBoundedString(data.mealHighlight, 2, 200)
+        && data.roomsAvailable is number && data.roomsAvailable >= 0
+        && isBoundedString(data.hostName, 2, 120)
+        && data.acceptedMethods is list && data.acceptedMethods.size() >= 1 && data.acceptedMethods.size() <= 5 && data.acceptedMethods[0] is string
+        && data.approved is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDestinationPatch(data, destId) {
+      return data.keys().hasAll(['id', 'liveCondition', 'crowdMeter', 'permitRules', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'liveCondition', 'crowdMeter', 'permitRules', 'updatedAt'])
+        && isValidId(data.id) && data.id == destId
+        && isBoundedString(data.liveCondition, 2, 400)
+        && data.crowdMeter in ['Low', 'Moderate', 'Peak Season']
+        && data.permitRules is list && data.permitRules.size() >= 1 && data.permitRules.size() <= 12 && data.permitRules[0] is string
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditRecord(data, logId) {
+      return data.keys().hasAll(['id', 'actorUid', 'actor', 'action', 'target', 'timestamp', 'createdAt'])
+        && data.keys().hasOnly(['id', 'actorUid', 'actor', 'action', 'target', 'timestamp', 'createdAt'])
+        && isValidId(data.id) && data.id == logId
+        && isValidId(data.actorUid)
+        && isBoundedString(data.actor, 2, 80)
+        && isBoundedString(data.action, 2, 140)
+        && isBoundedString(data.target, 1, 160)
+        && isBoundedString(data.timestamp, 2, 40)
+        && data.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    // Public User Profiles & Isolated Private Info Subcollection
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isVerified() && existing().uid == request.auth.uid);
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPublic(incoming(), userId)
+        && incoming().verifiedBadge == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isValidUserPublic(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(userId)
+            && incoming().verifiedBadge == existing().verifiedBadge
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'homeDivision', 'guideId', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        // Master Gate: parent /users/{userId} must exist
+        allow get: if isValidId(userId) && isValidId(docId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId)
+          && (isBootstrappedAdmin() || (isVerified() && existing().uid == request.auth.uid));
+
+        allow create: if isValidId(userId) && isValidId(docId)
+          && isOwner(userId)
+          && isValidUserPrivate(incoming(), userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(docId)
+          && isValidUserPrivate(incoming(), userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() || (
+              isOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'email', 'phone', 'nidNumber', 'emergencyContactName',
+                'emergencyContactPhone', 'preferredMfsMethod', 'preferredMfsNumber', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // Admin Allowlist
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create, update, delete: if isValidId(userId) && isBootstrappedAdmin();
+    }
+
+    // Verified Tour Guides Marketplace
+    match /guides/{guideId} {
+      allow get: if isValidId(guideId) && (
+        existing().status == 'Active' || isOwner(existing().ownerUid) || isAdmin()
+      );
+      allow list: if existing().status == 'Active'
+        || isBootstrappedAdmin()
+        || (isVerified() && existing().ownerUid == request.auth.uid);
+
+      allow create: if isValidId(guideId)
+        && isVerified()
+        && isValidGuide(incoming(), guideId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            incoming().ownerUid == request.auth.uid
+            && incoming().status == 'Pending Review'
+            && incoming().nidVerified == false
+            && incoming().touristPoliceCleared == false
+            && incoming().tripsCompleted == 0
+          )
+        );
+
+      allow update: if isValidId(guideId)
+        && isValidGuide(incoming(), guideId)
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(existing().ownerUid)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'availableThisWeek', 'dailyRateBdt', 'packageRateBdt', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(guideId) && isAdmin();
+    }
+
+    // Stays & Houseboat Catalog
+    match /stays/{stayId} {
+      allow get: if isValidId(stayId) && (existing().approved == true || isAdmin());
+      allow list: if existing().approved == true || isBootstrappedAdmin();
+      allow create, update: if isValidId(stayId)
+        && isAdmin()
+        && isValidStayListing(incoming(), stayId)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(stayId) && isAdmin();
+    }
+
+    // Stay Bookings & MFS Audit Ledger
+    match /stayBookings/{bookingId} {
+      allow get: if isValidId(bookingId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isVerified() && existing().userId == request.auth.uid);
+
+      allow create: if isValidId(bookingId)
+        && isVerified()
+        && isValidStayBooking(incoming(), bookingId)
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'Confirmed'
+        && incoming().auditStatus == 'Pending Audit'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(bookingId)
+        && isValidStayBooking(incoming(), bookingId)
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().status == 'Confirmed'
+            && isOwner(existing().userId)
+            && incoming().status == 'Cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    // Guide Hire Requests & Counter-Offers
+    match /guideBookings/{bookingId} {
+      allow get: if isValidId(bookingId) && (
+        isOwner(existing().userId) || isOwner(existing().guideOwnerUid) || isAdmin()
+      );
+      allow list: if isBootstrappedAdmin()
+        || (isVerified() && existing().userId == request.auth.uid)
+        || (isVerified() && existing().guideOwnerUid == request.auth.uid);
+
+      allow create: if isValidId(bookingId)
+        && isVerified()
+        && isValidGuideBooking(incoming(), bookingId)
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'Requested'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(bookingId)
+        && isValidGuideBooking(incoming(), bookingId)
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().guideId == existing().guideId
+        && incoming().guideOwnerUid == existing().guideOwnerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            !(existing().status in ['Completed', 'Declined']) && (
+              // Tier 1: Traveler accepts counter-offer or cancels
+              (
+                isOwner(existing().userId)
+                && incoming().status in ['Confirmed', 'Declined']
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rateBdt', 'updatedAt'])
+              ) ||
+              // Tier 2: Assigned Guide accepts, counters, completes, or declines
+              (
+                isOwner(existing().guideOwnerUid)
+                && incoming().status in ['Countered', 'Confirmed', 'Completed', 'Declined']
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'counterFeeBdt', 'counterNote', 'rateBdt', 'updatedAt'])
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    // Guide bKash / Nagad Instant Withdrawals
+    match /guideWithdrawals/{withdrawalId} {
+      allow get: if isValidId(withdrawalId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isVerified() && existing().userId == request.auth.uid);
+
+      allow create: if isValidId(withdrawalId)
+        && isVerified()
+        && isValidWithdrawal(incoming(), withdrawalId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if isValidId(withdrawalId) && isAdmin();
+    }
+
+    // Custom Trip Quotes
+    match /tripQuotes/{quoteId} {
+      allow get: if isValidId(quoteId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isVerified() && existing().userId == request.auth.uid);
+
+      allow create: if isValidId(quoteId)
+        && isVerified()
+        && isValidTripQuote(incoming(), quoteId)
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'Pending Dispatch'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(quoteId)
+        && isAdmin()
+        && isValidTripQuote(incoming(), quoteId)
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(quoteId) && isAdmin();
+    }
+
+    // Emergency Advisories & Top Banner Broadcasts
+    match /weatherAlerts/{alertId} {
+      allow get: if isValidId(alertId) && (existing().severity in ['Advisory', 'Watch', 'Clear'] || isAdmin());
+      allow list: if existing().severity in ['Advisory', 'Watch', 'Clear'] || isBootstrappedAdmin();
+      allow create: if isValidId(alertId)
+        && isAdmin()
+        && isValidWeatherAlert(incoming(), alertId)
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(alertId)
+        && isAdmin()
+        && isValidWeatherAlert(incoming(), alertId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(alertId) && isAdmin();
+    }
+
+    // Community Road & Weather Q&A
+    match /communityPosts/{postId} {
+      allow get: if isValidId(postId) && (
+        existing().flagged == false || isOwner(existing().authorUid) || isAdmin()
+      );
+      allow list: if existing().flagged == false
+        || isBootstrappedAdmin()
+        || (isVerified() && existing().authorUid == request.auth.uid);
+
+      allow create: if isValidId(postId)
+        && isVerified()
+        && isValidCommunityPost(incoming(), postId)
+        && incoming().authorUid == request.auth.uid
+        && incoming().flagged == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(postId)
+        && isVerified()
+        && isValidCommunityPost(incoming(), postId)
+        && incoming().id == existing().id
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().flagged == false
+            && incoming().flagged == false
+            && incoming().replies.size() >= existing().replies.size()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['replies', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(postId) && isAdmin();
+    }
+
+    // Live Destination Conditions & Permits
+    match /destinationConditions/{destId} {
+      allow get: if isValidId(destId) && existing().liveCondition is string;
+      allow list: if existing().liveCondition is string;
+      allow create: if isValidId(destId)
+        && isAdmin()
+        && isValidDestinationPatch(incoming(), destId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(destId)
+        && isVerified()
+        && isValidDestinationPatch(incoming(), destId)
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['liveCondition', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(destId) && isAdmin();
+    }
+
+    // Immutable Admin Audit Log
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(logId)
+        && isAdmin()
+        && isValidAuditRecord(incoming(), logId)
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

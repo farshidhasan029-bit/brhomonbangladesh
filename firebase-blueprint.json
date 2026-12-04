@@ -1,0 +1,524 @@
+{
+  "entities": {
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Public account identity and role metadata for logged-in BrhomonBD users (PII isolated in private subcollection).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["traveler", "guide"]
+        },
+        "homeDivision": {
+          "type": "string",
+          "enum": [
+            "Dhaka",
+            "Chattogram",
+            "Sylhet",
+            "Khulna",
+            "Barishal",
+            "Rajshahi",
+            "Rangpur",
+            "Mymensingh"
+          ]
+        },
+        "guideId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "verifiedBadge": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "homeDivision", "verifiedBadge", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII and emergency/MFS account details strictly restricted to account owner and admins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24
+        },
+        "nidNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "emergencyContactName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "emergencyContactPhone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "preferredMfsMethod": {
+          "type": "string",
+          "enum": ["bKash", "Nagad", "Rocket", "SSLCommerz", "AamarPay"]
+        },
+        "preferredMfsNumber": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "phone", "createdAt", "updatedAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Trusted admin allowlist document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "TourGuideRecord": {
+      "title": "TourGuideRecord",
+      "description": "Verified local guide marketplace listing and KYC clearance status.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": { "type": "string", "maxLength": 120 },
+        "nameBn": { "type": "string", "maxLength": 120 },
+        "district": { "type": "string", "maxLength": 120 },
+        "destinationId": { "type": "string", "maxLength": 128 },
+        "specialty": { "type": "string", "maxLength": 240 },
+        "languages": { "type": "array" },
+        "nidVerified": { "type": "boolean" },
+        "nidNumber": { "type": "string", "maxLength": 40 },
+        "touristPoliceCleared": { "type": "boolean" },
+        "policeClearanceId": { "type": "string", "maxLength": 40 },
+        "indigenousResidentBadge": { "type": "string", "maxLength": 120 },
+        "communityCert": { "type": "string", "maxLength": 160 },
+        "dailyRateBdt": { "type": "number" },
+        "packageRateBdt": { "type": "number" },
+        "packageLabel": { "type": "string", "maxLength": 160 },
+        "rating": { "type": "number" },
+        "tripsCompleted": { "type": "number" },
+        "phone": { "type": "string", "maxLength": 24 },
+        "availableThisWeek": { "type": "boolean" },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Pending Review", "Suspended"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "name",
+        "nameBn",
+        "district",
+        "destinationId",
+        "specialty",
+        "languages",
+        "nidVerified",
+        "nidNumber",
+        "touristPoliceCleared",
+        "policeClearanceId",
+        "dailyRateBdt",
+        "packageRateBdt",
+        "packageLabel",
+        "rating",
+        "tripsCompleted",
+        "phone",
+        "availableThisWeek",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StayListingRecord": {
+      "title": "StayListingRecord",
+      "description": "Eco-cottage, indigenous homestay, and houseboat inventory managed by Admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 160 },
+        "nameBn": { "type": "string", "maxLength": 160 },
+        "category": {
+          "type": "string",
+          "enum": ["Resort & Hotel", "Eco-Cottage", "Indigenous Homestay", "Houseboat"]
+        },
+        "destinationId": { "type": "string", "maxLength": 128 },
+        "locationLabel": { "type": "string", "maxLength": 160 },
+        "pricePerNightBdt": { "type": "number" },
+        "advancePercent": { "type": "number" },
+        "generatorBackup": { "type": "boolean" },
+        "hotWaterGeyser": { "type": "boolean" },
+        "coupleFamilyFriendly": { "type": "boolean" },
+        "indigenousMealPackage": { "type": "boolean" },
+        "mealHighlight": { "type": "string", "maxLength": 200 },
+        "roomsAvailable": { "type": "number" },
+        "hostName": { "type": "string", "maxLength": 120 },
+        "acceptedMethods": { "type": "array" },
+        "approved": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "name",
+        "nameBn",
+        "category",
+        "destinationId",
+        "locationLabel",
+        "pricePerNightBdt",
+        "advancePercent",
+        "generatorBackup",
+        "hotWaterGeyser",
+        "coupleFamilyFriendly",
+        "indigenousMealPackage",
+        "mealHighlight",
+        "roomsAvailable",
+        "hostName",
+        "acceptedMethods",
+        "approved",
+        "updatedAt"
+      ]
+    },
+    "StayBookingRecord": {
+      "title": "StayBookingRecord",
+      "description": "Traveler stay booking with MFS advance transaction details and audit state.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "stayName": { "type": "string", "maxLength": 160 },
+        "location": { "type": "string", "maxLength": 160 },
+        "checkInDate": { "type": "string", "maxLength": 20 },
+        "nights": { "type": "number" },
+        "includeMeals": { "type": "boolean" },
+        "paymentMethod": { "type": "string", "maxLength": 32 },
+        "advancePaidBdt": { "type": "number" },
+        "totalBdt": { "type": "number" },
+        "transactionId": { "type": "string", "maxLength": 64 },
+        "walletMasked": { "type": "string", "maxLength": 32 },
+        "voucherCode": { "type": "string", "maxLength": 32 },
+        "auditStatus": {
+          "type": "string",
+          "enum": ["Pending Audit", "Verified TXN", "Flagged"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Confirmed", "Checked-In", "Cancelled"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "stayName",
+        "location",
+        "checkInDate",
+        "nights",
+        "includeMeals",
+        "paymentMethod",
+        "advancePaidBdt",
+        "totalBdt",
+        "transactionId",
+        "walletMasked",
+        "voucherCode",
+        "auditStatus",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GuideBookingRecord": {
+      "title": "GuideBookingRecord",
+      "description": "Direct hire request, counter-offer, and confirmed tour assignment between traveler and guide.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guideId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guideOwnerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guideName": { "type": "string", "maxLength": 120 },
+        "travelerName": { "type": "string", "maxLength": 120 },
+        "travelerPhone": { "type": "string", "maxLength": 24 },
+        "tripDate": { "type": "string", "maxLength": 20 },
+        "groupSize": { "type": "number" },
+        "meetupLocation": { "type": "string", "maxLength": 160 },
+        "district": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "packageType": { "type": "string", "maxLength": 160 },
+        "offeredFeeBdt": { "type": "number" },
+        "rateBdt": { "type": "number" },
+        "counterFeeBdt": { "type": "number" },
+        "counterNote": { "type": "string", "maxLength": 240 },
+        "voucherCode": { "type": "string", "maxLength": 32 },
+        "status": {
+          "type": "string",
+          "enum": ["Requested", "Countered", "Confirmed", "Completed", "Declined"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "guideId",
+        "guideOwnerUid",
+        "guideName",
+        "travelerName",
+        "travelerPhone",
+        "tripDate",
+        "groupSize",
+        "meetupLocation",
+        "district",
+        "phone",
+        "packageType",
+        "offeredFeeBdt",
+        "rateBdt",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GuideWithdrawalRecord": {
+      "title": "GuideWithdrawalRecord",
+      "description": "Instant payout withdrawal to guide's bKash or Nagad account.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guideId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "method": { "type": "string", "enum": ["bKash", "Nagad"] },
+        "accountNumber": { "type": "string", "maxLength": 24 },
+        "amountBdt": { "type": "number" },
+        "timestamp": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["Settled Instant"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "guideId", "method", "accountNumber", "amountBdt", "timestamp", "status", "createdAt"]
+    },
+    "TripQuoteRecord": {
+      "title": "TripQuoteRecord",
+      "description": "Custom multi-stop itinerary quote submitted by an authenticated traveler.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "departureHub": { "type": "string", "maxLength": 64 },
+        "preferredMonth": { "type": "string", "maxLength": 40 },
+        "travelers": { "type": "number" },
+        "comfortTier": { "type": "string", "maxLength": 80 },
+        "destinations": { "type": "array" },
+        "totalBdt": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "status": {
+          "type": "string",
+          "enum": ["Pending Dispatch", "Itinerary Sent", "Confirmed"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "fullName",
+        "email",
+        "phone",
+        "departureHub",
+        "preferredMonth",
+        "travelers",
+        "comfortTier",
+        "destinations",
+        "totalBdt",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WeatherAlertRecord": {
+      "title": "WeatherAlertRecord",
+      "description": "Safety advisories and urgent top-banner broadcasts issued by Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "region": { "type": "string", "maxLength": 120 },
+        "severity": { "type": "string", "enum": ["Advisory", "Watch", "Clear"] },
+        "title": { "type": "string", "maxLength": 180 },
+        "issuedBy": { "type": "string", "maxLength": 120 },
+        "detail": { "type": "string", "maxLength": 600 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "isUrgentBroadcast": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "region", "severity", "title", "issuedBy", "detail", "updatedAt", "isUrgentBroadcast", "createdAt"]
+    },
+    "CommunityPostRecord": {
+      "title": "CommunityPostRecord",
+      "description": "Live traveler and guide Q&A thread for Bangladesh road and weather updates.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "author": { "type": "string", "maxLength": 120 },
+        "badge": { "type": "string", "maxLength": 64 },
+        "region": { "type": "string", "maxLength": 120 },
+        "question": { "type": "string", "maxLength": 600 },
+        "timestamp": { "type": "string", "maxLength": 64 },
+        "replies": { "type": "array" },
+        "flagged": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "authorUid", "author", "badge", "region", "question", "timestamp", "replies", "flagged", "createdAt", "updatedAt"]
+    },
+    "DestinationConditionPatch": {
+      "title": "DestinationConditionPatch",
+      "description": "Live field trail conditions, crowd meter, and checkpoint rules synchronized across dashboards.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "liveCondition": { "type": "string", "maxLength": 400 },
+        "crowdMeter": { "type": "string", "enum": ["Low", "Moderate", "Peak Season"] },
+        "permitRules": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "liveCondition", "crowdMeter", "permitRules", "updatedAt"]
+    },
+    "AdminAuditRecord": {
+      "title": "AdminAuditRecord",
+      "description": "Immutable operational audit log for admin procedures.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actor": { "type": "string", "maxLength": 80 },
+        "action": { "type": "string", "maxLength": 140 },
+        "target": { "type": "string", "maxLength": 160 },
+        "timestamp": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "actor", "action", "target", "timestamp", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "User login profile and role directory (Traveler or Tour Guide)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Private PII (email, phone, NID, emergency contacts, MFS wallet)."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Admin role grants keyed by Firebase Auth UID."
+    },
+    "/guides/{guideId}": {
+      "schema": { "$ref": "#/entities/TourGuideRecord" },
+      "description": "Verified tour guide profiles and clearance statuses."
+    },
+    "/stays/{stayId}": {
+      "schema": { "$ref": "#/entities/StayListingRecord" },
+      "description": "Approved Bangladesh eco-cottages, houseboats, and homestays."
+    },
+    "/stayBookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/StayBookingRecord" },
+      "description": "Authenticated traveler stay reservations and MFS audit state."
+    },
+    "/guideBookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/GuideBookingRecord" },
+      "description": "Direct hire requests and counter-offers between travelers and guides."
+    },
+    "/guideWithdrawals/{withdrawalId}": {
+      "schema": { "$ref": "#/entities/GuideWithdrawalRecord" },
+      "description": "Tour guide bKash/Nagad instant payout withdrawals."
+    },
+    "/tripQuotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/TripQuoteRecord" },
+      "description": "Custom multi-stop expedition quote requests."
+    },
+    "/weatherAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/WeatherAlertRecord" },
+      "description": "Emergency weather and route safety broadcasts."
+    },
+    "/communityPosts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPostRecord" },
+      "description": "Live community road and weather Q&A feed."
+    },
+    "/destinationConditions/{destId}": {
+      "schema": { "$ref": "#/entities/DestinationConditionPatch" },
+      "description": "Live trail condition flags, crowd meter, and checkpoint rules."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditRecord" },
+      "description": "Immutable admin compliance and moderation log."
+    }
+  }
+}

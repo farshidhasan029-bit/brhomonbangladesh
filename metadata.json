@@ -1,0 +1,6 @@
+{
+  "name": "BrhomonBD",
+  "description": "Curated eco-expeditions, riverine journeys, and heritage travel across Bangladesh.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
