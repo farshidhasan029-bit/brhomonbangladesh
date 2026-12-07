@@ -180,7 +180,7 @@ export function AccessRestrictedGuard({
 
         {/* Security badge footer */}
         <p className="text-[11px] text-center text-slate-400">
-          BrhomonBD Bangladesh Tourism Platform · Cryptographic RBAC Session Isolation
+          BhromonBangladesh Tourism Platform · Cryptographic RBAC Session Isolation
         </p>
       </div>
     </div>

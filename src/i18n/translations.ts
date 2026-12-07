@@ -96,13 +96,12 @@ export const TRANSLATIONS: Record<Lang, TranslationBundle> = {
       offlineBadge: 'Offline Mode — Cached Pass Ready',
     },
     hero: {
-      kicker: 'Bangladesh Curated Travel · Verified Permits, Transit & Stays',
-      headline:
-        'Navigate Bangladesh from misty hill checkpoints to quiet mangrove creeks.',
+      kicker: 'চলো ঘুরে আসি · Let’s Go Explore',
+      headline: 'Discover the beauty of Bangladesh',
       subhead:
-        'Division-to-upazila route discovery, multi-modal bus/rail/trawler schedules, vetted cottages & houseboats with bKash/Nagad booking, verified local guides, and offline SOS passes.',
-      primaryCta: 'Explore Destinations',
-      secondaryCta: 'Multi-Modal Transit',
+        'From the endless sands of Cox’s Bazar to the misty hills of Sylhet — curated tours, verified guides, and stays made for Bangladeshi travellers.',
+      primaryCta: 'Book now',
+      secondaryCta: 'Explore Destinations',
     },
     discovery: {
       kicker: 'Context-Aware Discovery · Division → District → Upazila',
@@ -175,13 +174,12 @@ export const TRANSLATIONS: Record<Lang, TranslationBundle> = {
       offlineBadge: 'অফলাইন মোড — সংরক্ষিত তথ্য সচল',
     },
     hero: {
-      kicker: 'ভ্রমণবিডি · যাচাইকৃত রুট, অনুমতি ও ইকো-রিসোর্ট',
-      headline:
-        'পাহাড়ি চেকপোস্ট থেকে সুন্দরবনের খাঁড়ি—নির্ভরযোগ্য তথ্যে ঘুরুন বাংলাদেশ।',
+      kicker: 'চলো ঘুরে আসি · বাংলাদেশ ভ্রমণ',
+      headline: 'আবিষ্কার করুন অপরূপ বাংলাদেশ',
       subhead:
-        'বিভাগ থেকে উপজেলাভিত্তিক গন্তব্য, বাস-ট্রেন-লঞ্চ-চান্দের গাড়ি-ট্রলারের ধাপভিত্তিক ভাড়া, বিকাশ/নগদ বুকিংয়ে রিসোর্ট ও হাউসবোট, যাচাইকৃত গাইড এবং অফলাইন এসওএস পাস।',
-      primaryCta: 'গন্তব্য দেখুন',
-      secondaryCta: 'মাল্টি-মোডাল রুট',
+        'কক্সবাজারের দিগন্তবিস্তৃত সৈকত থেকে সিলেটের কুয়াশাচ্ছন্ন পাহাড়—বাংলাদেশি ভ্রমণকারীদের জন্য যাচাইকৃত গাইড, রিসোর্ট ও সম্পূর্ণ ট্যুর।',
+      primaryCta: 'বুক করুন',
+      secondaryCta: 'গন্তব্য দেখুন',
     },
     discovery: {
       kicker: 'বিভাগ → জেলা → উপজেলা ভিত্তিক যাচাইকৃত তথ্য',

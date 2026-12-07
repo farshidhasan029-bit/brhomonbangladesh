@@ -15,8 +15,8 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
           id: '/',
-          name: 'BrhomonBD — Bangladesh Travel & Expeditions',
-          short_name: 'BrhomonBD',
+          name: 'BhromonBangladesh — Bangladesh Travel & Expeditions',
+          short_name: 'BhromonBangladesh',
           description:
             'Verified Bangladesh travel discovery, multi-modal transit routes, eco-stays, guides, and offline safety pass.',
           theme_color: '#065F46',

@@ -3,13 +3,47 @@ import { Check, MessageSquare, Phone, ShieldCheck, X } from 'lucide-react';
 import { TourGuide } from '../data/bangladeshPlatformData';
 import { Lang, TRANSLATIONS } from '../i18n/translations';
 
+export type GuideBookingStatus =
+  | 'Requested'
+  | 'Guide Proposal'
+  | 'Countered'
+  | 'Traveler Countered'
+  | 'Confirmed'
+  | 'Completed'
+  | 'Declined';
+
+export interface NegotiationRound {
+  by: 'traveler' | 'guide';
+  amountBdt: number;
+  note: string;
+  timestamp: string;
+}
+
+export interface LogisticsBreakdown {
+  guideFeeBdt: number;
+  transportFeeBdt: number;
+  permitAllowanceBdt: number;
+  platformFeeBdt: number;
+  netGuideBdt: number;
+}
+
+export interface BookingChatMessage {
+  sender: string;
+  role: 'traveler' | 'guide';
+  text: string;
+  timestamp: string;
+}
+
 export interface SavedGuideBooking {
   id: string;
+  userId?: string;
   guideId?: string;
+  guideOwnerUid?: string;
   guideName: string;
   travelerName?: string;
   travelerPhone?: string;
   tripDate: string;
+  durationDays?: number;
   groupSize: number;
   meetupLocation: string;
   district: string;
@@ -19,8 +53,13 @@ export interface SavedGuideBooking {
   rateBdt: number;
   counterFeeBdt?: number;
   counterNote?: string;
+  initiatedBy?: 'traveler' | 'guide';
+  openRequestId?: string;
+  negotiationHistory?: NegotiationRound[];
+  logisticsBreakdown?: LogisticsBreakdown;
+  chatMessages?: BookingChatMessage[];
   voucherCode?: string;
-  status: 'Requested' | 'Countered' | 'Confirmed' | 'Completed' | 'Declined';
+  status: GuideBookingStatus;
 }
 
 interface GuidesSectionProps {
@@ -101,6 +140,16 @@ export function GuidesSection({ lang, guides, onBookGuide }: GuidesSectionProps)
       packageType: isPkg ? activeGuide.packageLabel : 'Guide Only',
       offeredFeeBdt: cleanFee,
       rateBdt: cleanFee,
+      durationDays: 2,
+      initiatedBy: 'traveler',
+      negotiationHistory: [
+        {
+          by: 'traveler',
+          amountBdt: cleanFee,
+          note: `Initial hire request (${isPkg ? activeGuide.packageLabel : 'Guide Only'})`,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ],
       voucherCode: `VCH-G${Math.floor(100 + Math.random() * 900)}`,
       status: 'Requested',
     };

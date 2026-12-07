@@ -1,12 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRight,
   BedDouble,
   Check,
   Download,
   FileText,
-  FolderCheck,
-  Globe,
   Map as MapIcon,
   MapPin,
   Plus,
@@ -21,51 +18,35 @@ import {
 import { Destination, RegionId, TravelPace } from '../../data/destinations';
 import {
   CommunityPost,
+  OpenTravelerRequest,
   StayListing,
   TourGuide,
   TripQuoteRequest,
   WeatherAlert,
 } from '../../data/bangladeshPlatformData';
 import { Lang, TRANSLATIONS } from '../../i18n/translations';
-import { SignedVoucherStamp } from '../../services/firestoreSync';
-import { HomeSection } from '../Header';
+import { AccountRole, SignedVoucherStamp } from '../../services/firestoreSync';
+import { DashboardRole, HomeSection } from '../Header';
 import { PWAInstallButton } from '../PWAInstallButton';
 import { ResilientImage } from '../ResilientImage';
 import { BangladeshAtlas } from '../BangladeshAtlas';
 import { MultiModalTransit } from '../MultiModalTransit';
 import { SavedStayBooking, StaysSection } from '../StaysSection';
-import { GuidesSection, SavedGuideBooking } from '../GuidesSection';
+import {
+  BookingChatMessage,
+  GuidesSection,
+  SavedGuideBooking,
+} from '../GuidesSection';
 import { SafetyAndCommunitySection } from '../SafetyAndCommunitySection';
 import { TripPlannerSection } from '../TripPlannerSection';
+import { RegionalDestinationsExplorer } from '../RegionalDestinationsExplorer';
 
 export type PlanTab = 'transit' | 'stays' | 'guides' | 'quote' | 'trips';
 
-const HERO_CHAPTERS = [
-  {
-    id: 'sajek',
-    label: '01. Sajek Mist',
-    caption: 'Sajek Valley · Rangamati',
-    detail: 'Military escort convoys at 10:30 AM & 3:00 PM',
-    image: '/src/assets/images/hero_sajek_mist_1796364882378.jpg',
-    alt: 'Morning mist floating below Sajek Valley timber cottages in Rangamati, Bangladesh',
-  },
-  {
-    id: 'haor',
-    label: '02. Tanguar Haor',
-    caption: 'Tanguar Haor · Sunamganj',
-    detail: 'Solar-backed wooden houseboats & wetland horizons',
-    image: '/src/assets/images/dest_tanguar_haor_1796364884788.jpg',
-    alt: 'Traditional wooden houseboat drifting across calm Tanguar Haor wetlands in Sunamganj',
-  },
-  {
-    id: 'sundarbans',
-    label: '03. Sundarbans',
-    caption: 'Sundarbans Mangrove · Khulna',
-    detail: 'Forest Department permitted river cruiser routes',
-    image: '/src/assets/images/dest_sundarbans_1796364882812.jpg',
-    alt: 'Quiet mangrove river creek inside the Sundarbans delta at sunrise',
-  },
-];
+const HERO_BACKDROP = {
+  image: '/src/assets/images/dest_sreemangal_1796364883245.jpg',
+  alt: 'Misty green tea hills of Sylhet bathed in golden sunrise light in Bangladesh',
+};
 
 const REGION_TABS: { id: RegionId; label: string }[] = [
   { id: 'all', label: 'All Regions' },
@@ -99,8 +80,13 @@ interface TravelerDashboardProps {
   onConfirmStayBooking: (booking: SavedStayBooking) => void;
   guides: TourGuide[];
   guideBookings: SavedGuideBooking[];
+  openTourRequests?: OpenTravelerRequest[];
+  onCreateOpenRequest?: (req: OpenTravelerRequest) => void;
   onBookGuide: (booking: SavedGuideBooking) => void;
   onAcceptGuideCounter: (bookingId: string) => void;
+  onTravelerCounterGuide?: (bookingId: string, counterFeeBdt: number, note: string) => void;
+  onDeclineGuideBooking?: (bookingId: string) => void;
+  onSendBookingChat?: (bookingId: string, msg: BookingChatMessage) => void;
   savedOfflineRoutes: string[];
   onSaveOfflineRoute: (summary: string) => void;
   weatherAlerts: WeatherAlert[];
@@ -115,6 +101,8 @@ interface TravelerDashboardProps {
     item: SavedStayBooking | SavedGuideBooking
   ) => Promise<SignedVoucherStamp | null>;
   navCommand?: { section: HomeSection; seq: number } | null;
+  userRole?: AccountRole | 'guest';
+  onOpenPortalLogin?: (portal: DashboardRole) => void;
 }
 
 type VoucherSelection =
@@ -124,7 +112,6 @@ type VoucherSelection =
 export function TravelerDashboard({
   lang,
   activeSection,
-  onToggleLang,
   isOnline,
   installLabel,
   destinations,
@@ -137,9 +124,13 @@ export function TravelerDashboard({
   onConfirmStayBooking,
   guides,
   guideBookings,
+  openTourRequests = [],
+  onCreateOpenRequest,
   onBookGuide,
   onAcceptGuideCounter,
-  savedOfflineRoutes,
+  onTravelerCounterGuide,
+  onDeclineGuideBooking,
+  onSendBookingChat,
   onSaveOfflineRoute,
   weatherAlerts,
   communityPosts,
@@ -147,11 +138,11 @@ export function TravelerDashboard({
   onAddReply,
   tripQuotes,
   onSubmitQuote,
-  onOpenVault,
   onSignVoucher,
   navCommand,
+  userRole = 'guest',
+  onOpenPortalLogin,
 }: TravelerDashboardProps) {
-  const [heroChapterIdx, setHeroChapterIdx] = useState(0);
   const [focusedMapDestId, setFocusedMapDestId] = useState<string | null>(null);
   const [planTab, setPlanTab] = useState<PlanTab>('transit');
 
@@ -167,12 +158,42 @@ export function TravelerDashboard({
   const [voucherStampLoading, setVoucherStampLoading] = useState(false);
   const [voucherStampError, setVoucherStampError] = useState<string | null>(null);
 
+  // Open Trip Request Modal + Traveler Counter/Chat state
+  const [openReqModal, setOpenReqModal] = useState(false);
+  const [reqAlias, setReqAlias] = useState('Traveler Group (Dhaka)');
+  const [reqDistrict, setReqDistrict] = useState('Bandarban (Thanchi & Keokradong)');
+  const [reqDestName, setReqDestName] = useState('Nafakhum Waterfall Trek');
+  const [reqDate, setReqDate] = useState('2026-12-27');
+  const [reqDays, setReqDays] = useState(3);
+  const [reqGroup, setReqGroup] = useState(4);
+  const [reqBudget, setReqBudget] = useState(7500);
+  const [reqPref, setReqPref] = useState<'Guide Only' | 'Guide + Transport'>('Guide + Transport');
+  const [reqMeetup, setReqMeetup] = useState('Thanchi BGB Checkpost');
+  const [reqNotes, setReqNotes] = useState('');
+  const [reqSubmittedNotice, setReqSubmittedNotice] = useState(false);
+
+  const [travelerCounterTarget, setTravelerCounterTarget] = useState<SavedGuideBooking | null>(null);
+  const [travelerCounterFee, setTravelerCounterFee] = useState('');
+  const [travelerCounterNote, setTravelerCounterNote] = useState('');
+
+  const [travelerChatId, setTravelerChatId] = useState<string | null>(null);
+  const [travelerChatDraft, setTravelerChatDraft] = useState('');
+
   const t = TRANSLATIONS[lang];
-  const activeHero = HERO_CHAPTERS[heroChapterIdx] ?? HERO_CHAPTERS[0];
 
   useEffect(() => {
     if (!navCommand) return;
-    const id = navCommand.section === 'top' ? 'top' : navCommand.section;
+    if (navCommand.section === 'stays') {
+      setPlanTab('stays');
+    } else if (navCommand.section === 'guides') {
+      setPlanTab('guides');
+    }
+    const id =
+      navCommand.section === 'stays' || navCommand.section === 'guides'
+        ? 'plan-trip'
+        : navCommand.section === 'top'
+        ? 'top'
+        : navCommand.section;
     const el = document.getElementById(id);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -247,10 +268,11 @@ export function TravelerDashboard({
     [destinations, selectedTripIds]
   );
 
-  const totalOfflineSaved =
-    savedOfflineRoutes.length + stayBookings.length + guideBookings.length;
-
   const totalBookingsCount = stayBookings.length + guideBookings.length;
+  const pendingGuideOffers = guideBookings.filter(
+    (g) => g.status === 'Guide Proposal' || g.status === 'Countered'
+  );
+  const openRequestsLiveCount = openTourRequests.filter((r) => r.status === 'Open').length;
 
   const hasActiveFilters =
     activeRegion !== 'all' ||
@@ -338,7 +360,34 @@ export function TravelerDashboard({
         )}
 
         {planTab === 'guides' && (
-          <GuidesSection lang={lang} guides={guides} onBookGuide={onBookGuide} />
+          <div className="space-y-0">
+            {onCreateOpenRequest && (
+              <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-6">
+                <div className="p-4 bg-emerald-50/70 border border-emerald-700/30 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <div>
+                    <p className="font-semibold text-emerald-950">
+                      Want local guides to send you proposals &amp; transport quotes?
+                    </p>
+                    <p className="text-slate-600 mt-0.5">
+                      Post your itinerary &amp; target daily budget once — verified Bangladesh
+                      guides will pitch itemized offers directly to your Trips inbox.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReqSubmittedNotice(false);
+                      setOpenReqModal(true);
+                    }}
+                    className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    + Post Open Trip Request ({openTourRequests.filter((r) => r.status === 'Open').length} live)
+                  </button>
+                </div>
+              </div>
+            )}
+            <GuidesSection lang={lang} guides={guides} onBookGuide={onBookGuide} />
+          </div>
         )}
 
         {planTab === 'quote' && (
@@ -372,6 +421,69 @@ export function TravelerDashboard({
                     + Reserve Stay or Guide
                   </button>
                 </div>
+
+                {pendingGuideOffers.length > 0 && (
+                  <div className="p-3.5 bg-amber-50 border border-amber-300 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <p className="text-amber-950 font-medium">
+                      {pendingGuideOffers.length} guide fare proposal(s) awaiting your decision —
+                      accept, send a counter-wage, or chat directly below.
+                    </p>
+                    <span className="font-mono-tabular font-semibold text-amber-900">
+                      Negotiation Active
+                    </span>
+                  </div>
+                )}
+
+                {openTourRequests.length > 0 && (
+                  <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-semibold text-slate-900">
+                        Open Trip Leads Broadcast to Guides ({openRequestsLiveCount} Open)
+                      </p>
+                      {onCreateOpenRequest && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReqSubmittedNotice(false);
+                            setOpenReqModal(true);
+                          }}
+                          className="font-medium text-emerald-800 hover:underline cursor-pointer"
+                        >
+                          + Post Another Request
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {openTourRequests.slice(0, 4).map((req) => (
+                        <div
+                          key={req.id}
+                          className="p-2.5 bg-white border border-slate-200 rounded-lg flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-medium text-slate-900 truncate">
+                              {req.destinationName}
+                            </p>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {req.preferredDate} · {req.durationDays}D · Target ৳
+                              {req.budgetDailyBdt.toLocaleString('en-US')}/day
+                            </p>
+                          </div>
+                          <span
+                            className={`text-[11px] font-semibold shrink-0 ${
+                              req.status === 'Matched'
+                                ? 'text-emerald-800'
+                                : req.status === 'Open'
+                                ? 'text-amber-800'
+                                : 'text-slate-500'
+                            }`}
+                          >
+                            {req.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {stayBookings.length === 0 &&
                 guideBookings.length === 0 &&
@@ -432,69 +544,118 @@ export function TravelerDashboard({
                           </tr>
                         ))}
 
-                        {guideBookings.map((g) => (
-                          <tr key={g.id} className="hover:bg-slate-50">
-                            <td className="py-3 pr-3">
-                              <p className="font-mono-tabular font-semibold text-slate-900">
-                                {g.id}
-                              </p>
-                              <p className="font-mono-tabular text-[11px] text-slate-500">
-                                {g.voucherCode || 'VCH-GUIDE'}
-                              </p>
-                            </td>
-                            <td className="py-3 pr-3">
-                              <p className="font-medium text-slate-900">Guide: {g.guideName}</p>
-                              <p className="text-[11px] text-slate-500">
-                                {g.tripDate} · {g.groupSize} pax · Meetup: {g.meetupLocation}
-                              </p>
-                              {g.status === 'Countered' && g.counterFeeBdt && (
-                                <p className="text-[11px] text-amber-800 font-medium mt-0.5">
-                                  Counter Offer: ৳{g.counterFeeBdt.toLocaleString('en-US')}/day
-                                  {g.counterNote ? ` (${g.counterNote})` : ''}
+                        {guideBookings.map((g) => {
+                          const canAcceptOrNegotiate =
+                            g.status === 'Countered' || g.status === 'Guide Proposal';
+                          const currentQuote = g.counterFeeBdt ?? g.rateBdt;
+                          return (
+                            <tr key={g.id} className="hover:bg-slate-50">
+                              <td className="py-3 pr-3">
+                                <p className="font-mono-tabular font-semibold text-slate-900">
+                                  {g.id}
                                 </p>
-                              )}
-                            </td>
-                            <td className="py-3 pr-3 text-right font-mono-tabular">
-                              ৳{(g.counterFeeBdt ?? g.rateBdt).toLocaleString('en-US')}/day
-                            </td>
-                            <td className="py-3 text-right space-y-1">
-                              <p
-                                className={`font-medium ${
-                                  g.status === 'Countered'
-                                    ? 'text-amber-800'
-                                    : g.status === 'Declined'
-                                    ? 'text-red-700'
-                                    : 'text-emerald-800'
-                                }`}
-                              >
-                                {g.status}
-                              </p>
-                              <div className="flex items-center justify-end gap-2">
-                                {g.status === 'Countered' && (
+                                <p className="font-mono-tabular text-[11px] text-slate-500">
+                                  {g.voucherCode || 'VCH-GUIDE'}
+                                </p>
+                              </td>
+                              <td className="py-3 pr-3">
+                                <p className="font-medium text-slate-900">
+                                  {g.status === 'Guide Proposal'
+                                    ? `Guide Proposal: ${g.guideName}`
+                                    : `Guide: ${g.guideName}`}
+                                </p>
+                                <p className="text-[11px] text-slate-500">
+                                  {g.tripDate} · {g.groupSize} pax · Meetup: {g.meetupLocation}
+                                </p>
+                                {(g.status === 'Countered' ||
+                                  g.status === 'Guide Proposal' ||
+                                  g.status === 'Traveler Countered') &&
+                                  g.counterNote && (
+                                    <p className="text-[11px] text-amber-800 font-medium mt-0.5">
+                                      {g.status === 'Guide Proposal' ? 'Pitch: ' : 'Note: '}
+                                      {g.counterNote}
+                                    </p>
+                                  )}
+                              </td>
+                              <td className="py-3 pr-3 text-right font-mono-tabular">
+                                ৳{currentQuote.toLocaleString('en-US')}/day
+                              </td>
+                              <td className="py-3 text-right space-y-1">
+                                <p
+                                  className={`font-medium ${
+                                    g.status === 'Countered' ||
+                                    g.status === 'Guide Proposal' ||
+                                    g.status === 'Traveler Countered'
+                                      ? 'text-amber-800'
+                                      : g.status === 'Declined'
+                                      ? 'text-red-700'
+                                      : 'text-emerald-800'
+                                  }`}
+                                >
+                                  {g.status}
+                                </p>
+                                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                  {canAcceptOrNegotiate && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => onAcceptGuideCounter(g.id)}
+                                        className="px-2 py-0.5 text-[11px] font-medium bg-emerald-800 text-white rounded cursor-pointer whitespace-nowrap"
+                                      >
+                                        Accept ৳{currentQuote.toLocaleString('en-US')}
+                                      </button>
+                                      {onTravelerCounterGuide && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setTravelerCounterTarget(g);
+                                            setTravelerCounterFee(
+                                              String(Math.max(500, currentQuote - 300))
+                                            );
+                                            setTravelerCounterNote('');
+                                          }}
+                                          className="px-2 py-0.5 text-[11px] font-medium bg-amber-50 border border-amber-300 text-amber-900 rounded cursor-pointer whitespace-nowrap"
+                                        >
+                                          Counter
+                                        </button>
+                                      )}
+                                      {onDeclineGuideBooking && (
+                                        <button
+                                          type="button"
+                                          onClick={() => onDeclineGuideBooking(g.id)}
+                                          className="px-2 py-0.5 text-[11px] font-medium text-red-700 border border-slate-200 rounded cursor-pointer"
+                                        >
+                                          Decline
+                                        </button>
+                                      )}
+                                    </>
+                                  )}
+                                  {onSendBookingChat && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setTravelerChatId(g.id)}
+                                      className="px-2 py-0.5 text-[11px] font-medium bg-slate-100 text-slate-800 rounded cursor-pointer"
+                                    >
+                                      Chat
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
-                                    onClick={() => onAcceptGuideCounter(g.id)}
-                                    className="px-2 py-0.5 text-[11px] font-medium bg-emerald-800 text-white rounded cursor-pointer whitespace-nowrap"
+                                    onClick={() => {
+                                      setVoucherStamp(null);
+                                      setVoucherStampError(null);
+                                      setActiveVoucher({ kind: 'guide', item: g });
+                                    }}
+                                    className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-800 hover:underline cursor-pointer"
                                   >
-                                    Accept Counter
+                                    <FileText className="w-3 h-3" aria-hidden="true" />
+                                    <span>Voucher</span>
                                   </button>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setVoucherStamp(null);
-                                    setVoucherStampError(null);
-                                    setActiveVoucher({ kind: 'guide', item: g });
-                                  }}
-                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-800 hover:underline cursor-pointer"
-                                >
-                                  <FileText className="w-3 h-3" aria-hidden="true" />
-                                  <span>Voucher</span>
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -565,134 +726,53 @@ export function TravelerDashboard({
 
   return (
     <div className="flex flex-col">
-      {/* 1. TOURISM-BOARD CINEMATIC HERO + FLOATING QUICK PLANNER */}
-      <section className="relative bg-slate-950 text-white">
+      {/* 1. EDITORIAL GOLDEN-HOUR BANGLADESH HERO */}
+      <section className="relative min-h-[480px] md:min-h-[540px] bg-slate-950 text-white flex flex-col justify-between">
         <div className="absolute inset-0 overflow-hidden">
           <img
-            src={activeHero.image}
-            alt={activeHero.alt}
+            src={HERO_BACKDROP.image}
+            alt={HERO_BACKDROP.alt}
             referrerPolicy="no-referrer"
-            className="w-full h-full object-cover opacity-80 transition-opacity duration-500"
+            className="w-full h-full object-cover object-center opacity-90"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-950/50 to-slate-950/25" />
+          <div className="absolute inset-0 bg-gradient-to-b from-slate-950/60 via-emerald-950/40 to-slate-950/80" />
+          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/65 via-slate-950/30 to-transparent" />
         </div>
 
-        <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6 pt-8 pb-20 md:pt-12 md:pb-24 space-y-10">
-          {/* Quiet Hero Utility Strip (Language, Offline Vault & App Install) */}
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-            <p className="font-medium text-emerald-200 tracking-wide">{t.hero.kicker}</p>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {!isOnline && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-950/80 border border-amber-400/40 text-amber-200 font-medium">
-                  <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{t.toolbar.offlineBadge}</span>
-                </span>
-              )}
-
-              <button
-                type="button"
-                onClick={onOpenVault}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <FolderCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>
-                  {t.toolbar.offlineVault} ({totalOfflineSaved})
-                </span>
-              </button>
-
-              <div
-                className="inline-flex items-center p-0.5 bg-white/10 border border-white/20 rounded-lg"
-                role="group"
-                aria-label="Language switch"
-              >
-                <button
-                  type="button"
-                  onClick={() => onToggleLang('en')}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                    lang === 'en' ? 'bg-white text-slate-900' : 'text-white/85 hover:text-white'
-                  }`}
-                >
-                  <Globe className="w-3 h-3" aria-hidden="true" />
-                  <span>EN</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onToggleLang('bn')}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                    lang === 'bn' ? 'bg-white text-slate-900' : 'text-white/85 hover:text-white'
-                  }`}
-                >
-                  বাংলা
-                </button>
-              </div>
-
-              <PWAInstallButton label={installLabel} />
-            </div>
+        <div className="relative max-w-[1200px] w-full mx-auto px-4 sm:px-6 pt-7 pb-12 md:pt-10 md:pb-16 flex-1 flex flex-col justify-between gap-10">
+          {/* Offline indicator & optional PWA install control */}
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {!isOnline && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-950/80 border border-amber-400/40 text-amber-200 font-medium">
+                <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{t.toolbar.offlineBadge}</span>
+              </span>
+            )}
+            <PWAInstallButton label={installLabel} />
           </div>
 
-          {/* Focal Hero Story */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-            <div className="lg:col-span-8 space-y-4">
-              <h1
-                className="font-display font-semibold tracking-tight text-white text-balance leading-[1.08]"
-                style={{ fontSize: 'clamp(2.2rem, 4.2vw, 3.65rem)' }}
-              >
-                {t.hero.headline}
-              </h1>
-              <p className="text-sm sm:text-base text-slate-200 max-w-xl leading-relaxed">
-                {t.hero.subhead}
-              </p>
+          {/* Center-Left Editorial Focal Headline */}
+          <div className="max-w-2xl space-y-5 pt-4">
+            <p className="text-xs sm:text-[13px] font-medium tracking-[0.16em] text-amber-100/95">
+              {t.hero.kicker}
+            </p>
 
-              <div className="flex flex-wrap items-center gap-4 pt-2">
-                <button
-                  type="button"
-                  onClick={() => jumpToSection('destinations')}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-slate-950 bg-white hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <span>{t.hero.primaryCta}</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPlanTab('transit');
-                    jumpToSection('plan-trip');
-                  }}
-                  className="text-sm font-medium text-white/90 hover:text-white underline underline-offset-4 cursor-pointer whitespace-nowrap"
-                >
-                  {t.hero.secondaryCta}
-                </button>
-              </div>
-            </div>
+            <h1
+              className="font-display font-semibold tracking-tight text-white text-balance leading-[1.06]"
+              style={{ fontSize: 'clamp(2.5rem, 5.2vw, 4.35rem)' }}
+            >
+              {t.hero.headline}
+            </h1>
 
-            {/* Quiet 3-Chapter Backdrop Switcher */}
-            <div className="lg:col-span-4 flex flex-col lg:items-end gap-2">
-              <p className="text-xs font-medium text-white">{activeHero.caption}</p>
-              <p className="text-xs text-slate-300 lg:text-right">{activeHero.detail}</p>
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {HERO_CHAPTERS.map((chap, idx) => (
-                  <button
-                    key={chap.id}
-                    type="button"
-                    onClick={() => setHeroChapterIdx(idx)}
-                    className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                      idx === heroChapterIdx
-                        ? 'bg-emerald-700 text-white'
-                        : 'bg-white/15 text-slate-200 hover:bg-white/25'
-                    }`}
-                  >
-                    {chap.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <p className="text-sm sm:text-base md:text-lg text-white/90 max-w-xl leading-relaxed">
+              {t.hero.subhead}
+            </p>
           </div>
         </div>
       </section>
 
-      {/* Floating White Quick Planner Card (Tourism Thailand style) */}
-      <div className="max-w-[1140px] w-full mx-auto px-4 sm:px-6 -mt-10 relative z-20">
+      {/* Clean Quick Planner & Feature Filter Strip Below Hero */}
+      <div className="max-w-[1140px] w-full mx-auto px-4 sm:px-6 pt-8 relative z-20">
         <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="relative">
@@ -824,20 +904,112 @@ export function TravelerDashboard({
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setPlanTab('trips');
-                jumpToSection('plan-trip');
-              }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white font-medium whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>My Trips &amp; Vouchers ({totalBookingsCount})</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {onCreateOpenRequest && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReqSubmittedNotice(false);
+                    setOpenReqModal(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Post Trip Request</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setPlanTab('trips');
+                  jumpToSection('plan-trip');
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white font-medium whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>
+                  My Trips &amp; Bids ({totalBookingsCount}
+                  {pendingGuideOffers.length > 0 ? ` · ${pendingGuideOffers.length} new` : ''})
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
+
+      {/* Role Portal Entry Strip for Unauthenticated Visitors (Pathao 3-Portal Model) */}
+      {userRole === 'guest' && onOpenPortalLogin && (
+        <section className="max-w-[1140px] w-full mx-auto px-4 sm:px-6 pt-8">
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div>
+                <p className="text-xs font-medium text-emerald-800">
+                  Three Dedicated Role Portals · Separate Login &amp; Workspace
+                </p>
+                <h2 className="font-display text-lg font-semibold text-slate-900">
+                  Choose your BhromonBangladesh portal to sign in
+                </h2>
+              </div>
+              <span className="font-mono-tabular text-xs text-slate-500">
+                {openRequestsLiveCount} open trip leads active
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="font-semibold text-slate-900 text-sm">1. Traveler Portal</p>
+                  <p className="text-slate-600 leading-relaxed">
+                    Post open trip requests, set your daily budget, receive guide bids, negotiate
+                    fares, and download server-stamped vouchers.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenPortalLogin('traveler')}
+                  className="w-full py-2 px-3 bg-emerald-800 hover:bg-emerald-900 text-white font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Traveler Sign In / Register
+                </button>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-900 text-white border border-slate-800 flex flex-col justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="font-semibold text-white text-sm">2. Tour Guide Partner Portal</p>
+                  <p className="text-slate-300 leading-relaxed">
+                    Go online, browse live traveler leads, send wage + 4x4/boat proposals, handle
+                    counter-offers, and withdraw to bKash/Nagad.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenPortalLogin('guide')}
+                  className="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Tour Guide Partner Login
+                </button>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-950 text-slate-100 border border-slate-800 flex flex-col justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="font-semibold text-white text-sm">3. Admin Operations Console</p>
+                  <p className="text-slate-400 leading-relaxed">
+                    Verify Tour Guide NID &amp; Tourist Police clearances, audit MFS transactions,
+                    and pin urgent regional safety alerts.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenPortalLogin('admin')}
+                  className="w-full py-2 px-3 bg-purple-700 hover:bg-purple-600 text-white font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Admin Console Login
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 2. VERIFIED DESTINATIONS HIGHLIGHTS */}
       <section id="destinations" className="py-16 md:py-20">
@@ -859,6 +1031,20 @@ export function TravelerDashboard({
               <span>Open Live Google Map Below</span>
             </button>
           </div>
+
+          {/* Tourism Thailand Style 3-Column Regional Explorer with Interactive Bangladesh Map */}
+          <RegionalDestinationsExplorer
+            destinations={destinations}
+            activeDivision={activeDivision}
+            onSelectDivision={(div) => {
+              setActiveDivision(div);
+              setActiveDistrict('all');
+              setActiveUpazila('all');
+            }}
+            onInspectDestination={onInspectDestination}
+            lang={lang}
+            variant="section"
+          />
 
           <div className="space-y-6">
               {/* Calm Single-Row Region & Upazila Filter */}
@@ -1106,7 +1292,34 @@ export function TravelerDashboard({
         )}
 
         {planTab === 'guides' && (
-          <GuidesSection lang={lang} guides={guides} onBookGuide={onBookGuide} />
+          <div className="space-y-0">
+            {onCreateOpenRequest && (
+              <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-6">
+                <div className="p-4 bg-emerald-50/70 border border-emerald-700/30 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <div>
+                    <p className="font-semibold text-emerald-950">
+                      Want local guides to send you proposals &amp; transport quotes?
+                    </p>
+                    <p className="text-slate-600 mt-0.5">
+                      Post your itinerary &amp; target daily budget once — verified Bangladesh
+                      guides will pitch itemized offers directly to your Trips inbox.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReqSubmittedNotice(false);
+                      setOpenReqModal(true);
+                    }}
+                    className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    + Post Open Trip Request ({openTourRequests.filter((r) => r.status === 'Open').length} live)
+                  </button>
+                </div>
+              </div>
+            )}
+            <GuidesSection lang={lang} guides={guides} onBookGuide={onBookGuide} />
+          </div>
         )}
 
         {planTab === 'quote' && (
@@ -1141,6 +1354,69 @@ export function TravelerDashboard({
                     + Reserve Stay or Guide
                   </button>
                 </div>
+
+                {pendingGuideOffers.length > 0 && (
+                  <div className="p-3.5 bg-amber-50 border border-amber-300 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <p className="text-amber-950 font-medium">
+                      {pendingGuideOffers.length} guide fare proposal(s) awaiting your decision —
+                      accept, send a counter-wage, or chat directly below.
+                    </p>
+                    <span className="font-mono-tabular font-semibold text-amber-900">
+                      Negotiation Active
+                    </span>
+                  </div>
+                )}
+
+                {openTourRequests.length > 0 && (
+                  <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-semibold text-slate-900">
+                        Open Trip Leads Broadcast to Guides ({openRequestsLiveCount} Open)
+                      </p>
+                      {onCreateOpenRequest && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReqSubmittedNotice(false);
+                            setOpenReqModal(true);
+                          }}
+                          className="font-medium text-emerald-800 hover:underline cursor-pointer"
+                        >
+                          + Post Another Request
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {openTourRequests.slice(0, 4).map((req) => (
+                        <div
+                          key={req.id}
+                          className="p-2.5 bg-white border border-slate-200 rounded-lg flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-medium text-slate-900 truncate">
+                              {req.destinationName}
+                            </p>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {req.preferredDate} · {req.durationDays}D · Target ৳
+                              {req.budgetDailyBdt.toLocaleString('en-US')}/day
+                            </p>
+                          </div>
+                          <span
+                            className={`text-[11px] font-semibold shrink-0 ${
+                              req.status === 'Matched'
+                                ? 'text-emerald-800'
+                                : req.status === 'Open'
+                                ? 'text-amber-800'
+                                : 'text-slate-500'
+                            }`}
+                          >
+                            {req.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {stayBookings.length === 0 &&
                 guideBookings.length === 0 &&
@@ -1201,69 +1477,118 @@ export function TravelerDashboard({
                           </tr>
                         ))}
 
-                        {guideBookings.map((g) => (
-                          <tr key={g.id} className="hover:bg-slate-50">
-                            <td className="py-3 pr-3">
-                              <p className="font-mono-tabular font-semibold text-slate-900">
-                                {g.id}
-                              </p>
-                              <p className="font-mono-tabular text-[11px] text-slate-500">
-                                {g.voucherCode || 'VCH-GUIDE'}
-                              </p>
-                            </td>
-                            <td className="py-3 pr-3">
-                              <p className="font-medium text-slate-900">Guide: {g.guideName}</p>
-                              <p className="text-[11px] text-slate-500">
-                                {g.tripDate} · {g.groupSize} pax · Meetup: {g.meetupLocation}
-                              </p>
-                              {g.status === 'Countered' && g.counterFeeBdt && (
-                                <p className="text-[11px] text-amber-800 font-medium mt-0.5">
-                                  Counter Offer: ৳{g.counterFeeBdt.toLocaleString('en-US')}/day
-                                  {g.counterNote ? ` (${g.counterNote})` : ''}
+                        {guideBookings.map((g) => {
+                          const canAcceptOrNegotiate =
+                            g.status === 'Countered' || g.status === 'Guide Proposal';
+                          const currentQuote = g.counterFeeBdt ?? g.rateBdt;
+                          return (
+                            <tr key={g.id} className="hover:bg-slate-50">
+                              <td className="py-3 pr-3">
+                                <p className="font-mono-tabular font-semibold text-slate-900">
+                                  {g.id}
                                 </p>
-                              )}
-                            </td>
-                            <td className="py-3 pr-3 text-right font-mono-tabular">
-                              ৳{(g.counterFeeBdt ?? g.rateBdt).toLocaleString('en-US')}/day
-                            </td>
-                            <td className="py-3 text-right space-y-1">
-                              <p
-                                className={`font-medium ${
-                                  g.status === 'Countered'
-                                    ? 'text-amber-800'
-                                    : g.status === 'Declined'
-                                    ? 'text-red-700'
-                                    : 'text-emerald-800'
-                                }`}
-                              >
-                                {g.status}
-                              </p>
-                              <div className="flex items-center justify-end gap-2">
-                                {g.status === 'Countered' && (
+                                <p className="font-mono-tabular text-[11px] text-slate-500">
+                                  {g.voucherCode || 'VCH-GUIDE'}
+                                </p>
+                              </td>
+                              <td className="py-3 pr-3">
+                                <p className="font-medium text-slate-900">
+                                  {g.status === 'Guide Proposal'
+                                    ? `Guide Proposal: ${g.guideName}`
+                                    : `Guide: ${g.guideName}`}
+                                </p>
+                                <p className="text-[11px] text-slate-500">
+                                  {g.tripDate} · {g.groupSize} pax · Meetup: {g.meetupLocation}
+                                </p>
+                                {(g.status === 'Countered' ||
+                                  g.status === 'Guide Proposal' ||
+                                  g.status === 'Traveler Countered') &&
+                                  g.counterNote && (
+                                    <p className="text-[11px] text-amber-800 font-medium mt-0.5">
+                                      {g.status === 'Guide Proposal' ? 'Pitch: ' : 'Note: '}
+                                      {g.counterNote}
+                                    </p>
+                                  )}
+                              </td>
+                              <td className="py-3 pr-3 text-right font-mono-tabular">
+                                ৳{currentQuote.toLocaleString('en-US')}/day
+                              </td>
+                              <td className="py-3 text-right space-y-1">
+                                <p
+                                  className={`font-medium ${
+                                    g.status === 'Countered' ||
+                                    g.status === 'Guide Proposal' ||
+                                    g.status === 'Traveler Countered'
+                                      ? 'text-amber-800'
+                                      : g.status === 'Declined'
+                                      ? 'text-red-700'
+                                      : 'text-emerald-800'
+                                  }`}
+                                >
+                                  {g.status}
+                                </p>
+                                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                  {canAcceptOrNegotiate && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => onAcceptGuideCounter(g.id)}
+                                        className="px-2 py-0.5 text-[11px] font-medium bg-emerald-800 text-white rounded cursor-pointer whitespace-nowrap"
+                                      >
+                                        Accept ৳{currentQuote.toLocaleString('en-US')}
+                                      </button>
+                                      {onTravelerCounterGuide && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setTravelerCounterTarget(g);
+                                            setTravelerCounterFee(
+                                              String(Math.max(500, currentQuote - 300))
+                                            );
+                                            setTravelerCounterNote('');
+                                          }}
+                                          className="px-2 py-0.5 text-[11px] font-medium bg-amber-50 border border-amber-300 text-amber-900 rounded cursor-pointer whitespace-nowrap"
+                                        >
+                                          Counter
+                                        </button>
+                                      )}
+                                      {onDeclineGuideBooking && (
+                                        <button
+                                          type="button"
+                                          onClick={() => onDeclineGuideBooking(g.id)}
+                                          className="px-2 py-0.5 text-[11px] font-medium text-red-700 border border-slate-200 rounded cursor-pointer"
+                                        >
+                                          Decline
+                                        </button>
+                                      )}
+                                    </>
+                                  )}
+                                  {onSendBookingChat && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setTravelerChatId(g.id)}
+                                      className="px-2 py-0.5 text-[11px] font-medium bg-slate-100 text-slate-800 rounded cursor-pointer"
+                                    >
+                                      Chat
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
-                                    onClick={() => onAcceptGuideCounter(g.id)}
-                                    className="px-2 py-0.5 text-[11px] font-medium bg-emerald-800 text-white rounded cursor-pointer whitespace-nowrap"
+                                    onClick={() => {
+                                      setVoucherStamp(null);
+                                      setVoucherStampError(null);
+                                      setActiveVoucher({ kind: 'guide', item: g });
+                                    }}
+                                    className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-800 hover:underline cursor-pointer"
                                   >
-                                    Accept Counter
+                                    <FileText className="w-3 h-3" aria-hidden="true" />
+                                    <span>Voucher</span>
                                   </button>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setVoucherStamp(null);
-                                    setVoucherStampError(null);
-                                    setActiveVoucher({ kind: 'guide', item: g });
-                                  }}
-                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-800 hover:underline cursor-pointer"
-                                >
-                                  <FileText className="w-3 h-3" aria-hidden="true" />
-                                  <span>Voucher</span>
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
 
                         {tripQuotes.slice(0, 4).map((q) => (
                           <tr key={q.id} className="hover:bg-slate-50">
@@ -1367,7 +1692,7 @@ export function TravelerDashboard({
             <div className="flex items-start justify-between gap-4 pb-3 border-b border-slate-200">
               <div>
                 <p className="text-xs font-medium text-emerald-800">
-                  BrhomonBD Digital Transaction Voucher
+                  BhromonBangladesh Digital Transaction Voucher
                 </p>
                 <h3 className="font-display text-xl font-semibold text-slate-900 mt-0.5 font-mono-tabular">
                   {activeVoucher.kind === 'stay'
@@ -1514,13 +1839,13 @@ export function TravelerDashboard({
                   onClick={() => {
                     const text =
                       activeVoucher.kind === 'stay'
-                        ? `BRHOMONBD STAY VOUCHER\nVoucher: ${activeVoucher.item.voucherCode}\nRef: ${activeVoucher.item.id}\nProperty: ${activeVoucher.item.stayName}\nCheck-in: ${activeVoucher.item.checkInDate} (${activeVoucher.item.nights}N)\nMethod: ${activeVoucher.item.paymentMethod} (${activeVoucher.item.transactionId})\nPaid: BDT ${activeVoucher.item.advancePaidBdt}\nTotal: BDT ${activeVoucher.item.totalBdt}\nStatus: ${activeVoucher.item.status}${voucherStamp ? `\nServer Stamp: ${voucherStamp.serverStamp}` : ''}`
-                        : `BRHOMONBD GUIDE VOUCHER\nVoucher: ${activeVoucher.item.voucherCode || activeVoucher.item.id}\nRef: ${activeVoucher.item.id}\nGuide: ${activeVoucher.item.guideName} (${activeVoucher.item.phone})\nMeetup: ${activeVoucher.item.meetupLocation}\nDate: ${activeVoucher.item.tripDate} (${activeVoucher.item.groupSize} travelers)\nRate: BDT ${activeVoucher.item.rateBdt}/day\nStatus: ${activeVoucher.item.status}${voucherStamp ? `\nServer Stamp: ${voucherStamp.serverStamp}` : ''}`;
+                        ? `BHROMONBANGLADESH STAY VOUCHER\nVoucher: ${activeVoucher.item.voucherCode}\nRef: ${activeVoucher.item.id}\nProperty: ${activeVoucher.item.stayName}\nCheck-in: ${activeVoucher.item.checkInDate} (${activeVoucher.item.nights}N)\nMethod: ${activeVoucher.item.paymentMethod} (${activeVoucher.item.transactionId})\nPaid: BDT ${activeVoucher.item.advancePaidBdt}\nTotal: BDT ${activeVoucher.item.totalBdt}\nStatus: ${activeVoucher.item.status}${voucherStamp ? `\nServer Stamp: ${voucherStamp.serverStamp}` : ''}`
+                        : `BHROMONBANGLADESH GUIDE VOUCHER\nVoucher: ${activeVoucher.item.voucherCode || activeVoucher.item.id}\nRef: ${activeVoucher.item.id}\nGuide: ${activeVoucher.item.guideName} (${activeVoucher.item.phone})\nMeetup: ${activeVoucher.item.meetupLocation}\nDate: ${activeVoucher.item.tripDate} (${activeVoucher.item.groupSize} travelers)\nRate: BDT ${activeVoucher.item.rateBdt}/day\nStatus: ${activeVoucher.item.status}${voucherStamp ? `\nServer Stamp: ${voucherStamp.serverStamp}` : ''}`;
                     const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
                     const url = URL.createObjectURL(blob);
                     const a = document.createElement('a');
                     a.href = url;
-                    a.download = `BrhomonBD-Voucher-${activeVoucher.item.id}.txt`;
+                    a.download = `BhromonBangladesh-Voucher-${activeVoucher.item.id}.txt`;
                     document.body.appendChild(a);
                     a.click();
                     document.body.removeChild(a);
@@ -1572,6 +1897,417 @@ export function TravelerDashboard({
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Post Open Trip Request Modal (for Guide Proposals) */}
+      {openReqModal && onCreateOpenRequest && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setOpenReqModal(false)}
+        >
+          <div
+            className="w-full max-w-lg bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between pb-3 border-b border-slate-200">
+              <div>
+                <p className="text-xs font-medium text-emerald-800">
+                  Broadcast PII-Free Open Lead
+                </p>
+                <h3 className="font-display text-lg font-semibold text-slate-900">
+                  Post Open Trip Request for Tour Guides
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpenReqModal(false)}
+                aria-label="Close modal"
+                className="p-1.5 text-slate-500 hover:text-slate-900 rounded-lg border border-slate-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {reqSubmittedNotice ? (
+              <div className="p-4 bg-emerald-50 border border-emerald-700 rounded-xl space-y-3 text-xs">
+                <p className="font-semibold text-emerald-950">
+                  Your Open Trip Request is Live on the Guide Board
+                </p>
+                <p className="text-slate-700">
+                  Verified local guides in {reqDistrict} can now review your dates and send wage +
+                  transport proposals directly to your My Trips inbox.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setOpenReqModal(false)}
+                  className="w-full py-2 bg-emerald-800 text-white font-medium rounded-lg cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  onCreateOpenRequest({
+                    id: `REQ-${Math.floor(10000 + Math.random() * 90000)}`,
+                    travelerAlias: reqAlias.trim() || 'Traveler Group',
+                    district: reqDistrict,
+                    destinationName: reqDestName.trim() || 'Custom Bangladesh Route',
+                    preferredDate: reqDate,
+                    durationDays: Math.max(1, reqDays),
+                    groupSize: Math.max(1, reqGroup),
+                    budgetDailyBdt: Math.max(500, reqBudget),
+                    packagePreference: reqPref,
+                    meetupPoint: reqMeetup.trim() || 'Main Checkpost',
+                    notes: reqNotes.trim() || 'Looking for a verified NID local escort.',
+                    status: 'Open',
+                  });
+                  setReqSubmittedNotice(true);
+                }}
+                className="space-y-3 text-xs"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">
+                      Display Alias &amp; City (No Phone Shown)
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={reqAlias}
+                      onChange={(e) => setReqAlias(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">District Zone</label>
+                    <select
+                      value={reqDistrict}
+                      onChange={(e) => setReqDistrict(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"
+                    >
+                      <option value="Bandarban (Thanchi & Keokradong)">
+                        Bandarban (Thanchi &amp; Keokradong)
+                      </option>
+                      <option value="Rangamati & Sajek Valley">Rangamati &amp; Sajek Valley</option>
+                      <option value="Sunamganj & Tanguar Haor">Sunamganj &amp; Tanguar Haor</option>
+                      <option value="Khulna & Sundarbans">Khulna &amp; Sundarbans</option>
+                      <option value="Cox’s Bazar & Saint Martin’s">
+                        Cox’s Bazar &amp; Saint Martin’s
+                      </option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">
+                      Destination / Trail
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={reqDestName}
+                      onChange={(e) => setReqDestName(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">Start Date</label>
+                    <input
+                      type="date"
+                      required
+                      value={reqDate}
+                      onChange={(e) => setReqDate(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono-tabular"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">Days</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={reqDays}
+                      onChange={(e) => setReqDays(Math.max(1, Number(e.target.value) || 1))}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono-tabular"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">Travelers</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={40}
+                      value={reqGroup}
+                      onChange={(e) => setReqGroup(Math.max(1, Number(e.target.value) || 1))}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono-tabular"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">
+                      Daily Budget (৳)
+                    </label>
+                    <input
+                      type="number"
+                      min={500}
+                      step={100}
+                      value={reqBudget}
+                      onChange={(e) => setReqBudget(Math.max(500, Number(e.target.value) || 500))}
+                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg font-mono-tabular font-semibold"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">Scope Needed</label>
+                    <select
+                      value={reqPref}
+                      onChange={(e) =>
+                        setReqPref(e.target.value as 'Guide Only' | 'Guide + Transport')
+                      }
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"
+                    >
+                      <option value="Guide + Transport">Guide + Transport</option>
+                      <option value="Guide Only">Guide Only</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">
+                      Preferred Meetup Gate
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={reqMeetup}
+                      onChange={(e) => setReqMeetup(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Notes for Guides
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={reqNotes}
+                    onChange={(e) => setReqNotes(e.target.value)}
+                    placeholder="Convoy slot preference, boat sharing, or dietary requirements..."
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"
+                  />
+                </div>
+
+                <div className="pt-2 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setOpenReqModal(false)}
+                    className="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white font-medium rounded-lg cursor-pointer"
+                  >
+                    Publish Request to Guide Board
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Traveler Counter-Offer Wage Modal */}
+      {travelerCounterTarget && onTravelerCounterGuide && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setTravelerCounterTarget(null)}
+        >
+          <div
+            className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <h4 className="font-display text-lg font-semibold text-slate-900">
+                Counter-Propose Wage to {travelerCounterTarget.guideName}
+              </h4>
+              <button
+                type="button"
+                onClick={() => setTravelerCounterTarget(null)}
+                aria-label="Close"
+                className="p-1.5 border border-slate-200 rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const fee = Math.max(
+                  500,
+                  Number(travelerCounterFee) || travelerCounterTarget.rateBdt
+                );
+                onTravelerCounterGuide(
+                  travelerCounterTarget.id,
+                  fee,
+                  travelerCounterNote.trim() || 'Traveler proposed adjusted daily fee'
+                );
+                setTravelerCounterTarget(null);
+              }}
+              className="space-y-3 text-xs"
+            >
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Your Counter Daily Wage (৳ BDT)
+                </label>
+                <input
+                  type="number"
+                  min={500}
+                  step={100}
+                  required
+                  value={travelerCounterFee}
+                  onChange={(e) => setTravelerCounterFee(e.target.value)}
+                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg font-mono-tabular text-sm font-semibold"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Note to Guide</label>
+                <input
+                  type="text"
+                  value={travelerCounterNote}
+                  onChange={(e) => setTravelerCounterNote(e.target.value)}
+                  placeholder="e.g. We already arranged Jeep from Bandarban"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"
+                />
+              </div>
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTravelerCounterTarget(null)}
+                  className="px-4 py-2 bg-slate-100 rounded-lg cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-emerald-800 text-white font-medium rounded-lg cursor-pointer"
+                >
+                  Send Counter Wage
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Traveler–Guide Chat Modal */}
+      {travelerChatId && onSendBookingChat && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setTravelerChatId(null)}
+        >
+          <div
+            className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {(() => {
+              const target = guideBookings.find((g) => g.id === travelerChatId);
+              if (!target) return null;
+              return (
+                <>
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+                    <div>
+                      <p className="text-xs text-slate-500 font-mono-tabular">{target.id}</p>
+                      <h4 className="font-display text-lg font-semibold text-slate-900">
+                        Chat with {target.guideName}
+                      </h4>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setTravelerChatId(null)}
+                      aria-label="Close"
+                      className="p-1.5 border border-slate-200 rounded-lg cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="h-44 overflow-y-auto bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 text-xs">
+                    {(target.chatMessages && target.chatMessages.length > 0
+                      ? target.chatMessages
+                      : [
+                          {
+                            sender: target.guideName,
+                            role: 'guide' as const,
+                            text: `Hello! Ready to discuss your trip on ${target.tripDate} at ${target.meetupLocation}.`,
+                            timestamp: 'Now',
+                          },
+                        ]
+                    ).map((m, idx) => (
+                      <div
+                        key={idx}
+                        className={`p-2.5 rounded-lg ${
+                          m.role === 'traveler'
+                            ? 'bg-emerald-800 text-white ml-8'
+                            : 'bg-white border border-slate-200 text-slate-800 mr-8'
+                        }`}
+                      >
+                        <p className="font-semibold text-[11px] opacity-80">
+                          {m.sender} · {m.timestamp}
+                        </p>
+                        <p className="mt-0.5">{m.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!travelerChatDraft.trim()) return;
+                      onSendBookingChat(target.id, {
+                        sender: target.travelerName || 'Traveler',
+                        role: 'traveler',
+                        text: travelerChatDraft.trim(),
+                        timestamp: new Date().toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        }),
+                      });
+                      setTravelerChatDraft('');
+                    }}
+                    className="flex gap-2"
+                  >
+                    <input
+                      type="text"
+                      value={travelerChatDraft}
+                      onChange={(e) => setTravelerChatDraft(e.target.value)}
+                      placeholder="Message guide about pickup or wage..."
+                      className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs"
+                    />
+                    <button
+                      type="submit"
+                      className="px-4 py-2 bg-emerald-800 text-white text-xs font-medium rounded-lg cursor-pointer"
+                    >
+                      Send
+                    </button>
+                  </form>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

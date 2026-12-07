@@ -164,6 +164,8 @@
         "tripsCompleted": { "type": "number" },
         "phone": { "type": "string", "maxLength": 24 },
         "availableThisWeek": { "type": "boolean" },
+        "blockedDates": { "type": "array" },
+        "maxGroupSize": { "type": "number" },
         "status": {
           "type": "string",
           "enum": ["Active", "Pending Review", "Suspended"]
@@ -315,10 +317,24 @@
         "rateBdt": { "type": "number" },
         "counterFeeBdt": { "type": "number" },
         "counterNote": { "type": "string", "maxLength": 240 },
+        "durationDays": { "type": "number" },
+        "initiatedBy": { "type": "string", "enum": ["traveler", "guide"] },
+        "openRequestId": { "type": "string", "maxLength": 64 },
+        "negotiationHistory": { "type": "array" },
+        "logisticsBreakdown": { "type": "object" },
+        "chatMessages": { "type": "array" },
         "voucherCode": { "type": "string", "maxLength": 32 },
         "status": {
           "type": "string",
-          "enum": ["Requested", "Countered", "Confirmed", "Completed", "Declined"]
+          "enum": [
+            "Requested",
+            "Guide Proposal",
+            "Countered",
+            "Traveler Countered",
+            "Confirmed",
+            "Completed",
+            "Declined"
+          ]
         },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -465,6 +481,45 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "actorUid", "actor", "action", "target", "timestamp", "createdAt"]
+    },
+    "OpenTourRequestRecord": {
+      "title": "OpenTourRequestRecord",
+      "description": "PII-free public trip board posting from a traveler seeking tour guide proposals and wage quotes.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "travelerAlias": { "type": "string", "maxLength": 120 },
+        "district": { "type": "string", "maxLength": 120 },
+        "destinationName": { "type": "string", "maxLength": 160 },
+        "preferredDate": { "type": "string", "maxLength": 20 },
+        "durationDays": { "type": "number" },
+        "groupSize": { "type": "number" },
+        "budgetDailyBdt": { "type": "number" },
+        "packagePreference": { "type": "string", "enum": ["Guide Only", "Guide + Transport"] },
+        "meetupPoint": { "type": "string", "maxLength": 160 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["Open", "Matched", "Closed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "travelerAlias",
+        "district",
+        "destinationName",
+        "preferredDate",
+        "durationDays",
+        "groupSize",
+        "budgetDailyBdt",
+        "packagePreference",
+        "meetupPoint",
+        "notes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -519,6 +574,10 @@
     "/auditLogs/{logId}": {
       "schema": { "$ref": "#/entities/AdminAuditRecord" },
       "description": "Immutable admin compliance and moderation log."
+    },
+    "/openTourRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/OpenTourRequestRecord" },
+      "description": "PII-free traveler open trip requests where verified guides can pitch wage proposals."
     }
   }
 }

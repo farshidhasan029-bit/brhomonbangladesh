@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
 import {
   AlertTriangle,
-  ArrowLeft,
-  Globe,
+  ShieldAlert,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import { DESTINATIONS, Destination } from './data/destinations';
@@ -14,7 +13,9 @@ import {
   GUIDES,
   GuideWithdrawal,
   INITIAL_COMMUNITY_POSTS,
+  INITIAL_OPEN_TRAVELER_REQUESTS,
   INITIAL_TRIP_QUOTES,
+  OpenTravelerRequest,
   STAYS,
   StayListing,
   TourGuide,
@@ -24,15 +25,17 @@ import {
 } from './data/bangladeshPlatformData';
 import { Lang, TRANSLATIONS } from './i18n/translations';
 import { useOnlineStatus } from './hooks/usePWA';
-import { auth, BOOTSTRAPPED_ADMIN_EMAIL, db } from './firebase';
+import { auth, BOOTSTRAPPED_ADMIN_EMAIL } from './firebase';
 import {
   AccountRole,
   BackendSessionInfo,
   createCommunityPostInDb,
   createGuideBookingInDb,
+  createOpenTourRequestInDb,
   createStayBookingInDb,
   createTripQuoteInDb,
   createWithdrawalInDb,
+  deleteCommunityPostInDb,
   loadUserAccountProfile,
   publishAlertInDb,
   registerGuideInDb,
@@ -43,7 +46,9 @@ import {
   signVoucherOnServer,
   subscribeAuditLogs,
   subscribeCommunityPosts,
+  subscribeDestinationConditions,
   subscribeGuideBookings,
+  subscribeOpenTourRequests,
   subscribePublicAndUserGuides,
   subscribeStayBookings,
   subscribeStays,
@@ -52,11 +57,14 @@ import {
   subscribeWithdrawals,
   toggleUrgentAlertInDb,
   updateCommunityPostInDb,
+  updateDestinationLiveConditionInDb,
   updateGuideBookingInDb,
   updateGuideInDb,
+  updateOpenTourRequestStatusInDb,
   updateStayBookingInDb,
   updateStayInDb,
   updateTripQuoteStatusInDb,
+  upsertDestinationConditionInDb,
   UserAccountProfile,
   verifyBackendSession,
   writeAuditLogInDb,
@@ -64,10 +72,17 @@ import {
 import { DashboardRole, Header, HomeSection } from './components/Header';
 import { AccessRestrictedGuard } from './components/AccessRestrictedGuard';
 import { AuthAccountModal } from './components/AuthAccountModal';
+import { PendingGuideApplication, PortalAuthView } from './components/PortalAuthView';
 import { DestinationModal } from './components/DestinationModal';
 import { OfflineVaultModal } from './components/OfflineVaultModal';
 import { SavedStayBooking } from './components/StaysSection';
-import { SavedGuideBooking } from './components/GuidesSection';
+import {
+  BookingChatMessage,
+  GuideBookingStatus,
+  LogisticsBreakdown,
+  NegotiationRound,
+  SavedGuideBooking,
+} from './components/GuidesSection';
 import { TravelerDashboard } from './components/dashboards/TravelerDashboard';
 import { GuideTab, TourGuideDashboard } from './components/dashboards/TourGuideDashboard';
 import { AdminTab, AdminDashboard } from './components/dashboards/AdminDashboard';
@@ -171,13 +186,26 @@ function usePersistentState<T>(
   return [state, setState];
 }
 
+function getPortalFromPath(): DashboardRole {
+  if (typeof window === 'undefined') return 'traveler';
+  const path = window.location.pathname.toLowerCase();
+  if (path.startsWith('/guide')) return 'guide';
+  if (path.startsWith('/admin')) return 'admin';
+  return 'traveler';
+}
+
+function getPathForPortal(portal: DashboardRole): string {
+  if (portal === 'guide') return '/guide';
+  if (portal === 'admin') return '/admin';
+  return '/';
+}
+
 export default function App() {
   const isOnline = useOnlineStatus();
   const [lang, setLang] = usePersistentState<Lang>('brhomonbd_lang_v1', 'en');
-  const [activeDashboard, setActiveDashboard] = usePersistentState<DashboardRole>(
-    'brhomonbd_dashboard_v2',
-    'traveler'
-  );
+  const [activeDashboard, setActiveDashboard] = useState<DashboardRole>(() => getPortalFromPath());
+  const [showTravelerLoginPage, setShowTravelerLoginPage] = useState(false);
+  const [authModalPortal, setAuthModalPortal] = useState<DashboardRole>('traveler');
   const [activeGuideId, setActiveGuideId] = usePersistentState<string>(
     'brhomonbd_active_guide_v1',
     'guide-kyaw'
@@ -200,7 +228,18 @@ export default function App() {
     setDestinations((prev) =>
       DESTINATIONS.map((d) => {
         const found = prev.find((p) => p.id === d.id);
-        return found && found.image ? { ...d, image: found.image } : d;
+        return found
+          ? {
+              ...d,
+              image: found.image || d.image,
+              liveCondition: found.liveCondition || d.liveCondition,
+              crowdMeter: found.crowdMeter || d.crowdMeter,
+              permitRules:
+                found.permitRules && found.permitRules.length > 0
+                  ? found.permitRules
+                  : d.permitRules,
+            }
+          : d;
       })
     );
   }, []);
@@ -217,6 +256,10 @@ export default function App() {
   const [guideBookings, setGuideBookings] = usePersistentState<SavedGuideBooking[]>(
     'brhomonbd_guide_bookings_v3',
     INITIAL_GUIDE_BOOKINGS
+  );
+  const [openTourRequests, setOpenTourRequests] = usePersistentState<OpenTravelerRequest[]>(
+    'brhomonbd_open_tour_requests_v1',
+    INITIAL_OPEN_TRAVELER_REQUESTS
   );
   const [guideWithdrawals, setGuideWithdrawals] = usePersistentState<GuideWithdrawal[]>(
     'brhomonbd_guide_withdrawals_v1',
@@ -252,6 +295,14 @@ export default function App() {
   // Tab controllers for isolated Tour Guide & Admin portals
   const [guideTab, setGuideTab] = useState<GuideTab>('overview');
   const [adminTab, setAdminTab] = useState<AdminTab>('overview');
+  const [adminActionFeedback, setAdminActionFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const [guideActionFeedback, setGuideActionFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   const isVerifiedSession = Boolean(firebaseUser?.emailVerified);
   const isBootstrappedAdmin =
@@ -266,16 +317,46 @@ export default function App() {
     ? 'guide'
     : 'traveler';
 
-  // Strict role binding: automatically routes the user into their authorized workspace
-  useEffect(() => {
-    if (effectiveRole === 'admin') {
-      setActiveDashboard('admin');
-    } else if (effectiveRole === 'guide') {
-      setActiveDashboard('guide');
-    } else {
-      setActiveDashboard('traveler');
+  const boundGuide = guides.find(
+    (g) =>
+      (userProfile?.guideId && g.id === userProfile.guideId) ||
+      (firebaseUser?.uid && (g as TourGuide & { ownerUid?: string }).ownerUid === firebaseUser.uid)
+  );
+  const effectiveGuideId =
+    effectiveRole === 'guide' && boundGuide ? boundGuide.id : activeGuideId;
+  const isAccountBoundGuide = Boolean(effectiveRole === 'guide' && boundGuide);
+
+  const navigateToPortal = (portal: DashboardRole) => {
+    setActiveDashboard(portal);
+    setShowTravelerLoginPage(false);
+    setAuthModalPortal(portal);
+    const nextPath = getPathForPortal(portal);
+    if (typeof window !== 'undefined' && window.location.pathname !== nextPath) {
+      window.history.pushState(null, '', nextPath);
     }
-  }, [effectiveRole, setActiveDashboard]);
+  };
+
+  useEffect(() => {
+    const onPopState = () => {
+      setActiveDashboard(getPortalFromPath());
+      setShowTravelerLoginPage(false);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Strict role binding: automatically routes verified users into their authorized portal
+  useEffect(() => {
+    if (effectiveRole === 'guest') return;
+    const target: DashboardRole =
+      effectiveRole === 'admin' ? 'admin' : effectiveRole === 'guide' ? 'guide' : 'traveler';
+    setActiveDashboard(target);
+    setShowTravelerLoginPage(false);
+    const targetPath = getPathForPortal(target);
+    if (typeof window !== 'undefined' && window.location.pathname !== targetPath) {
+      window.history.replaceState(null, '', targetPath);
+    }
+  }, [effectiveRole]);
 
   // Authorization check for activeDashboard
   const isAuthorizedForDashboard = (dashboard: DashboardRole): boolean => {
@@ -300,9 +381,24 @@ export default function App() {
       setAdminTab('overview');
       return;
     }
-    setActiveDashboard('traveler');
+    navigateToPortal('traveler');
     setActiveSection(section);
     setNavCommand((prev) => ({ section, seq: (prev?.seq ?? 0) + 1 }));
+  };
+
+  const handleOpenAccountOrPortalLogin = (portal?: DashboardRole) => {
+    const targetPortal = portal || activeDashboard;
+    if (effectiveRole === 'guest') {
+      if (targetPortal === 'traveler') {
+        navigateToPortal('traveler');
+        setShowTravelerLoginPage(true);
+      } else {
+        navigateToPortal(targetPortal);
+      }
+      return;
+    }
+    setAuthModalPortal(targetPortal);
+    setAuthModalOpen(true);
   };
 
   const handleSignOut = async () => {
@@ -310,7 +406,7 @@ export default function App() {
       await signOut(auth);
       setUserProfile(null);
       setBackendSession(null);
-      setActiveDashboard('traveler');
+      setShowTravelerLoginPage(false);
     } catch (err) {
       console.error('Sign out error:', err);
     }
@@ -353,15 +449,18 @@ export default function App() {
           if (user.email === BOOTSTRAPPED_ADMIN_EMAIL && !dbSeededRef.current) {
             dbSeededRef.current = true;
             try {
-              const probe = await getDoc(doc(db, 'weatherAlerts', WEATHER_ALERTS[0].id));
-              if (!probe.exists()) {
-                await seedInitialDatabaseCatalogIfAdmin(
-                  user.uid,
-                  GUIDES,
-                  STAYS,
-                  WEATHER_ALERTS
-                );
-              }
+              await seedInitialDatabaseCatalogIfAdmin({
+                adminUid: user.uid,
+                guides: GUIDES,
+                stays: STAYS,
+                weatherAlerts: WEATHER_ALERTS,
+                destinations: DESTINATIONS,
+                communityPosts: INITIAL_COMMUNITY_POSTS,
+                stayBookings: INITIAL_STAY_BOOKINGS,
+                guideBookings: INITIAL_GUIDE_BOOKINGS,
+                openTourRequests: INITIAL_OPEN_TRAVELER_REQUESTS,
+                tripQuotes: INITIAL_TRIP_QUOTES,
+              });
             } catch (seedErr) {
               console.error('Catalog seed skipped or failed:', seedErr);
             }
@@ -386,27 +485,53 @@ export default function App() {
     const uid = isVerifiedSession && firebaseUser ? firebaseUser.uid : null;
 
     const unsubGuides = subscribePublicAndUserGuides(uid, isBootstrappedAdmin, (rows) => {
-      if (rows.length > 0) {
+      if (rows.length > 0 || isBootstrappedAdmin) {
         setGuides(rows);
       }
     });
 
     const unsubStays = subscribeStays(isBootstrappedAdmin, (rows) => {
-      if (rows.length > 0) {
+      if (rows.length > 0 || isBootstrappedAdmin) {
         setStays(rows);
       }
     });
 
     const unsubAlerts = subscribeWeatherAlerts((rows) => {
-      if (rows.length > 0) {
+      if (rows.length > 0 || isBootstrappedAdmin) {
         setWeatherAlerts(rows);
       }
     });
 
     const unsubPosts = subscribeCommunityPosts(isBootstrappedAdmin, (rows) => {
-      if (rows.length > 0) {
+      if (rows.length > 0 || isBootstrappedAdmin) {
         setCommunityPosts(rows);
       }
+    });
+
+    const unsubOpenRequests = subscribeOpenTourRequests(uid, isBootstrappedAdmin, (rows) => {
+      if (rows.length > 0 || isBootstrappedAdmin) {
+        setOpenTourRequests(rows);
+      }
+    });
+
+    const unsubDestConditions = subscribeDestinationConditions((patches) => {
+      if (patches.length === 0) return;
+      setDestinations((prev) =>
+        prev.map((d) => {
+          const match = patches.find((p) => p.id === d.id);
+          return match
+            ? {
+                ...d,
+                liveCondition: match.liveCondition,
+                crowdMeter: match.crowdMeter,
+                permitRules:
+                  match.permitRules && match.permitRules.length > 0
+                    ? match.permitRules
+                    : d.permitRules,
+              }
+            : d;
+        })
+      );
     });
 
     return () => {
@@ -414,6 +539,8 @@ export default function App() {
       unsubStays();
       unsubAlerts();
       unsubPosts();
+      unsubOpenRequests();
+      unsubDestConditions();
     };
   }, [
     firebaseUser,
@@ -423,6 +550,8 @@ export default function App() {
     setStays,
     setWeatherAlerts,
     setCommunityPosts,
+    setOpenTourRequests,
+    setDestinations,
   ]);
 
   // Private & role-scoped Firestore subscriptions when signed in with verified email
@@ -482,6 +611,20 @@ export default function App() {
 
   const t = TRANSLATIONS[lang];
 
+  const reportAdminResult = (type: 'success' | 'error', message: string) => {
+    setAdminActionFeedback({ type, message });
+    window.setTimeout(() => {
+      setAdminActionFeedback((curr) => (curr?.message === message ? null : curr));
+    }, 3500);
+  };
+
+  const reportGuideResult = (type: 'success' | 'error', message: string) => {
+    setGuideActionFeedback({ type, message });
+    window.setTimeout(() => {
+      setGuideActionFeedback((curr) => (curr?.message === message ? null : curr));
+    }, 4000);
+  };
+
   const appendAudit = (actor: string, action: string, target: string) => {
     const entry: AdminAuditEntry = {
       id: `aud-${Date.now()}`,
@@ -491,7 +634,7 @@ export default function App() {
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
     setAuditLog((prev) => [entry, ...prev.slice(0, 29)]);
-    if (isBootstrappedAdmin && firebaseUser) {
+    if (effectiveRole === 'admin' && firebaseUser) {
       void writeAuditLogInDb(firebaseUser.uid, entry).catch((err) =>
         console.error('Audit DB write error:', err)
       );
@@ -551,23 +694,170 @@ export default function App() {
   const handleAcceptGuideCounter = (bookingId: string) => {
     const existing = guideBookings.find((b) => b.id === bookingId);
     const nextRate = existing?.counterFeeBdt ?? existing?.rateBdt ?? 1500;
+    const acceptedRound: NegotiationRound = {
+      by: 'traveler',
+      amountBdt: nextRate,
+      note: 'Traveler accepted wage terms',
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+    const nextHistory: NegotiationRound[] = [...(existing?.negotiationHistory ?? []), acceptedRound].slice(-20);
+
     setGuideBookings((prev) =>
       prev.map((b) =>
         b.id === bookingId
           ? {
               ...b,
-              rateBdt: b.counterFeeBdt ?? b.rateBdt,
+              rateBdt: nextRate,
               status: 'Confirmed',
+              negotiationHistory: nextHistory,
             }
           : b
       )
     );
-    appendAudit('Traveler', 'Accepted Guide Counter-Offer', bookingId);
+    if (existing?.openRequestId) {
+      setOpenTourRequests((prev) =>
+        prev.map((r) => (r.id === existing.openRequestId ? { ...r, status: 'Matched' } : r))
+      );
+      const openReq = openTourRequests.find((r) => r.id === existing.openRequestId);
+      if (
+        isVerifiedSession &&
+        firebaseUser &&
+        (isBootstrappedAdmin || openReq?.userId === firebaseUser.uid)
+      ) {
+        void updateOpenTourRequestStatusInDb(existing.openRequestId, 'Matched').catch((err) =>
+          console.error('Open request matched DB error:', err)
+        );
+      }
+    }
+    appendAudit('Traveler', 'Accepted Guide Wage Proposal', bookingId);
     if (isVerifiedSession && firebaseUser) {
       void updateGuideBookingInDb(bookingId, {
         status: 'Confirmed',
         rateBdt: nextRate,
+        negotiationHistory: nextHistory,
       }).catch((err) => console.error('Accept counter DB error:', err));
+    }
+  };
+
+  const handleTravelerCounterGuide = (
+    bookingId: string,
+    counterFeeBdt: number,
+    note: string
+  ) => {
+    const existing = guideBookings.find((b) => b.id === bookingId) as
+      | (SavedGuideBooking & { userId?: string; guideOwnerUid?: string })
+      | undefined;
+    const nextRound: NegotiationRound = {
+      by: 'traveler',
+      amountBdt: counterFeeBdt,
+      note,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+    const nextHistory: NegotiationRound[] = [...(existing?.negotiationHistory ?? []), nextRound].slice(-20);
+
+    setGuideBookings((prev) =>
+      prev.map((b) =>
+        b.id === bookingId
+          ? {
+              ...b,
+              offeredFeeBdt: counterFeeBdt,
+              counterFeeBdt,
+              counterNote: note,
+              status: 'Traveler Countered',
+              negotiationHistory: nextHistory,
+            }
+          : b
+      )
+    );
+    appendAudit('Traveler', `Sent Counter-Wage ৳${counterFeeBdt}`, bookingId);
+    if (
+      isVerifiedSession &&
+      firebaseUser &&
+      (isBootstrappedAdmin || existing?.userId === firebaseUser.uid)
+    ) {
+      void updateGuideBookingInDb(bookingId, {
+        status: 'Traveler Countered',
+        offeredFeeBdt: counterFeeBdt,
+        counterFeeBdt,
+        counterNote: note,
+        negotiationHistory: nextHistory,
+      }).catch((err) => console.error('Traveler counter DB error:', err));
+    }
+  };
+
+  const handleDeclineGuideBooking = (bookingId: string) => {
+    const existing = guideBookings.find((b) => b.id === bookingId) as
+      | (SavedGuideBooking & { userId?: string; guideOwnerUid?: string })
+      | undefined;
+    setGuideBookings((prev) =>
+      prev.map((b) => (b.id === bookingId ? { ...b, status: 'Declined' } : b))
+    );
+    appendAudit('Traveler', 'Declined Guide Proposal', bookingId);
+    if (
+      isVerifiedSession &&
+      firebaseUser &&
+      (isBootstrappedAdmin ||
+        existing?.userId === firebaseUser.uid ||
+        existing?.guideOwnerUid === firebaseUser.uid)
+    ) {
+      void updateGuideBookingInDb(bookingId, { status: 'Declined' }).catch((err) =>
+        console.error('Decline guide booking DB error:', err)
+      );
+    }
+  };
+
+  const handleCreateOpenRequest = (req: OpenTravelerRequest) => {
+    const enriched: OpenTravelerRequest = {
+      ...req,
+      userId: req.userId || firebaseUser?.uid || undefined,
+      travelerAlias:
+        req.travelerAlias ||
+        userProfile?.displayName ||
+        firebaseUser?.displayName ||
+        'Traveler Member',
+    };
+    setOpenTourRequests((prev) => [enriched, ...prev]);
+    appendAudit(
+      'Traveler',
+      'Posted Open Trip Request',
+      `${enriched.destinationName} (${enriched.id})`
+    );
+    if (isVerifiedSession && firebaseUser) {
+      void createOpenTourRequestInDb(firebaseUser.uid, enriched).catch((err) =>
+        console.error('Open tour request DB save error:', err)
+      );
+    }
+  };
+
+  const handleSendBookingChat = (bookingId: string, msg: BookingChatMessage) => {
+    const target = guideBookings.find((b) => b.id === bookingId) as
+      | (SavedGuideBooking & { userId?: string; guideOwnerUid?: string })
+      | undefined;
+    const nextMessages = [...(target?.chatMessages ?? []), msg].slice(-40);
+    setGuideBookings((prev) =>
+      prev.map((b) => (b.id === bookingId ? { ...b, chatMessages: nextMessages } : b))
+    );
+    if (
+      isVerifiedSession &&
+      firebaseUser &&
+      (isBootstrappedAdmin ||
+        target?.userId === firebaseUser.uid ||
+        target?.guideOwnerUid === firebaseUser.uid)
+    ) {
+      void updateGuideBookingInDb(bookingId, { chatMessages: nextMessages })
+        .then(() => {
+          if (activeDashboard === 'guide') {
+            reportGuideResult('success', 'Message sent and synced to booking thread.');
+          }
+        })
+        .catch((err) => {
+          console.error('Booking chat DB save error:', err);
+          if (activeDashboard === 'guide') {
+            reportGuideResult('error', 'Message shown locally, but could not sync to Firestore.');
+          }
+        });
+    } else if (activeDashboard === 'guide') {
+      reportGuideResult('success', 'Message added to local demo conversation.');
     }
   };
 
@@ -601,15 +891,24 @@ export default function App() {
 
   const handleAddCommunityReply = (postId: string, text: string) => {
     const targetPost = communityPosts.find((p) => p.id === postId);
+    if (targetPost && targetPost.replies.length >= 50) {
+      if (activeDashboard === 'guide') {
+        reportGuideResult('error', 'This Q&A thread has reached the maximum of 50 replies.');
+      } else if (effectiveRole === 'admin') {
+        reportAdminResult('error', 'This Q&A thread has reached the maximum of 50 replies.');
+      }
+      return;
+    }
+
     const newReply = {
       id: `rep-${Date.now()}`,
       author:
         activeDashboard === 'guide'
-          ? guides.find((g) => g.id === activeGuideId)?.name ??
+          ? guides.find((g) => g.id === effectiveGuideId)?.name ??
             userProfile?.displayName ??
             'Verified Guide'
           : activeDashboard === 'admin'
-          ? 'BrhomonBD Safety Desk'
+          ? 'BhromonBangladesh Safety Desk'
           : userProfile?.displayName || firebaseUser?.displayName || 'Community Traveler',
       role:
         activeDashboard === 'guide'
@@ -626,16 +925,36 @@ export default function App() {
         post.id === postId
           ? {
               ...post,
-              replies: [...post.replies, newReply],
+              replies: [...post.replies, newReply].slice(-50),
             }
           : post
       )
     );
 
-    if (isVerifiedSession && firebaseUser && targetPost && !targetPost.flagged) {
+    if (
+      isVerifiedSession &&
+      firebaseUser &&
+      targetPost &&
+      (effectiveRole === 'admin' || !targetPost.flagged)
+    ) {
       void updateCommunityPostInDb(postId, {
-        replies: [...targetPost.replies, newReply],
-      }).catch((err) => console.error('Community reply DB save error:', err));
+        replies: [...targetPost.replies, newReply].slice(-50),
+      })
+        .then(() => {
+          if (effectiveRole === 'admin') {
+            reportAdminResult('success', 'Official Safety Desk reply published.');
+          } else if (activeDashboard === 'guide') {
+            reportGuideResult('success', 'Guide reply published to Traveler Q&A.');
+          }
+        })
+        .catch((err) => {
+          console.error('Community reply DB save error:', err);
+          if (effectiveRole === 'admin') {
+            reportAdminResult('error', 'Could not save official reply to Firestore.');
+          } else if (activeDashboard === 'guide') {
+            reportGuideResult('error', 'Failed to publish guide reply to Firestore.');
+          }
+        });
     }
   };
 
@@ -652,71 +971,272 @@ export default function App() {
       firebaseUser &&
       (isBootstrappedAdmin || target.ownerUid === firebaseUser.uid)
     ) {
-      void updateGuideInDb(id, { availableThisWeek: nextVal }).catch((err) =>
-        console.error('Guide availability DB update error:', err)
+      void updateGuideInDb(id, { availableThisWeek: nextVal })
+        .then(() =>
+          reportGuideResult(
+            'success',
+            `Dispatch availability set to ${nextVal ? 'Available' : 'Busy / On Tour'}.`
+          )
+        )
+        .catch((err) => {
+          console.error('Guide availability DB update error:', err);
+          reportGuideResult('error', 'Could not update availability in Firestore.');
+        });
+    } else {
+      reportGuideResult(
+        'success',
+        `Demo availability toggled to ${nextVal ? 'Available' : 'Busy / On Tour'}. Activate your personal guide listing above to publish live.`
       );
     }
   };
 
-  const handleUpdateGuideRates = (id: string, dailyRateBdt: number, packageRateBdt: number) => {
+  const handleUpdateGuideRates = (
+    id: string,
+    dailyRateBdt: number,
+    packageRateBdt: number,
+    extras?: Partial<Pick<TourGuide, 'packageLabel' | 'specialty' | 'maxGroupSize'>>
+  ) => {
     const target = guides.find((g) => g.id === id) as (TourGuide & { ownerUid?: string }) | undefined;
+    const clampedDaily = Math.min(50000, Math.max(500, Math.round(dailyRateBdt)));
+    const clampedPackage = Math.min(200000, Math.max(500, Math.round(packageRateBdt)));
+    const patch: Partial<TourGuide> = {
+      dailyRateBdt: clampedDaily,
+      packageRateBdt: clampedPackage,
+      ...(extras?.packageLabel !== undefined
+        ? { packageLabel: extras.packageLabel.trim().slice(0, 160) }
+        : {}),
+      ...(extras?.specialty !== undefined
+        ? { specialty: extras.specialty.trim().slice(0, 240) }
+        : {}),
+      ...(extras?.maxGroupSize !== undefined
+        ? { maxGroupSize: Math.min(40, Math.max(1, Math.round(extras.maxGroupSize))) }
+        : {}),
+    };
     setGuides((prev) =>
-      prev.map((g) => (g.id === id ? { ...g, dailyRateBdt, packageRateBdt } : g))
+      prev.map((g) => (g.id === id ? { ...g, ...patch } : g))
     );
-    appendAudit('Guide', 'Updated Daily Rate Card', id);
+    appendAudit('Guide', 'Updated Daily Rate Card & Capacity', id);
     if (
       isVerifiedSession &&
       firebaseUser &&
       (isBootstrappedAdmin || target?.ownerUid === firebaseUser.uid)
     ) {
-      void updateGuideInDb(id, { dailyRateBdt, packageRateBdt }).catch((err) =>
-        console.error('Guide rate DB update error:', err)
+      void updateGuideInDb(id, patch)
+        .then(() =>
+          reportGuideResult('success', 'Rate card, escort scope & group capacity synced live.')
+        )
+        .catch((err) => {
+          console.error('Guide rate DB update error:', err);
+          reportGuideResult('error', 'Could not sync rate card to Firestore.');
+        });
+    } else {
+      reportGuideResult(
+        'success',
+        'Demo rate card updated locally. Activate your personal guide listing above to publish live.'
       );
     }
   };
 
-  const handleUpdateGuideBookingStatus = (
-    id: string,
-    status: 'Requested' | 'Countered' | 'Confirmed' | 'Completed' | 'Declined'
-  ) => {
+  const handleUpdateBlockedDates = (id: string, blockedDates: string[]) => {
+    const target = guides.find((g) => g.id === id) as (TourGuide & { ownerUid?: string }) | undefined;
+    const cleanDates = blockedDates.slice(0, 60);
+    setGuides((prev) =>
+      prev.map((g) => (g.id === id ? { ...g, blockedDates: cleanDates } : g))
+    );
+    appendAudit('Guide', 'Updated Availability Blackout Calendar', id);
+    if (
+      isVerifiedSession &&
+      firebaseUser &&
+      (isBootstrappedAdmin || target?.ownerUid === firebaseUser.uid)
+    ) {
+      void updateGuideInDb(id, { blockedDates: cleanDates })
+        .then(() => reportGuideResult('success', 'Dispatch blackout calendar synced live.'))
+        .catch((err) => {
+          console.error('Guide blocked dates DB update error:', err);
+          reportGuideResult('error', 'Failed to sync blocked dates to Firestore.');
+        });
+    } else {
+      reportGuideResult(
+        'success',
+        'Demo calendar updated locally. Activate your personal guide listing above to publish live.'
+      );
+    }
+  };
+
+  const handleSendGuideProposal = (payload: {
+    openRequest: OpenTravelerRequest;
+    guide: TourGuide;
+    totalDailyFeeBdt: number;
+    logisticsBreakdown: LogisticsBreakdown;
+    meetupLocation: string;
+    note: string;
+  }) => {
+    const { openRequest, guide, totalDailyFeeBdt, logisticsBreakdown, meetupLocation, note } =
+      payload;
+    const cleanTotal = Math.min(200000, Math.max(500, Math.round(totalDailyFeeBdt)));
+    const cleanNote = note.trim().slice(0, 240) || 'Verified local guide proposal.';
+    const id = `GDE-P-${Math.floor(10000 + Math.random() * 90000)}`;
+    const newProposal: SavedGuideBooking & { guideOwnerUid?: string } = {
+      id,
+      userId: openRequest.userId || firebaseUser?.uid,
+      guideId: guide.id,
+      guideOwnerUid: firebaseUser?.uid || (guide as TourGuide & { ownerUid?: string }).ownerUid,
+      guideName: guide.name,
+      travelerName: openRequest.travelerAlias,
+      travelerPhone: '+880 1700-000000',
+      tripDate: openRequest.preferredDate,
+      durationDays: openRequest.durationDays,
+      groupSize: openRequest.groupSize,
+      meetupLocation: meetupLocation.trim().slice(0, 160) || openRequest.meetupPoint,
+      district: openRequest.district,
+      phone: guide.phone,
+      packageType: openRequest.packagePreference,
+      offeredFeeBdt: Math.min(200000, Math.max(500, openRequest.budgetDailyBdt)),
+      counterFeeBdt: cleanTotal,
+      counterNote: cleanNote,
+      rateBdt: cleanTotal,
+      voucherCode: `VCH-${id.slice(-5)}`,
+      status: 'Guide Proposal',
+      initiatedBy: 'guide',
+      openRequestId: openRequest.id,
+      logisticsBreakdown,
+      negotiationHistory: [
+        {
+          by: 'guide',
+          amountBdt: cleanTotal,
+          note: cleanNote,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ],
+      chatMessages: [],
+    };
+    setGuideBookings((prev) => [newProposal, ...prev]);
+    appendAudit(
+      'Guide',
+      `Sent Outbound Proposal ৳${cleanTotal}/day`,
+      `${openRequest.id} -> ${openRequest.travelerAlias}`
+    );
+    if (isVerifiedSession && firebaseUser) {
+      void createGuideBookingInDb(openRequest.userId || firebaseUser.uid, newProposal)
+        .then(() =>
+          reportGuideResult(
+            'success',
+            `Proposal ৳${cleanTotal.toLocaleString('en-US')}/day sent to ${openRequest.travelerAlias}.`
+          )
+        )
+        .catch((err) => {
+          console.error('Send guide proposal DB save error:', err);
+          reportGuideResult('error', 'Failed to send guide proposal to Firestore.');
+        });
+    }
+  };
+
+  const handleUpdateGuideBookingStatus = (id: string, status: GuideBookingStatus) => {
     const target = guideBookings.find((b) => b.id === id) as
       | (SavedGuideBooking & { userId?: string; guideOwnerUid?: string })
       | undefined;
-    setGuideBookings((prev) => prev.map((b) => (b.id === id ? { ...b, status } : b)));
+    const agreedRate =
+      status === 'Confirmed'
+        ? target?.counterFeeBdt ?? target?.offeredFeeBdt ?? target?.rateBdt ?? 1500
+        : target?.rateBdt;
+
+    setGuideBookings((prev) =>
+      prev.map((b) =>
+        b.id === id
+          ? {
+              ...b,
+              status,
+              ...(agreedRate !== undefined ? { rateBdt: agreedRate } : {}),
+            }
+          : b
+      )
+    );
+    if (status === 'Confirmed' && target?.openRequestId) {
+      setOpenTourRequests((prev) =>
+        prev.map((r) => (r.id === target.openRequestId ? { ...r, status: 'Matched' } : r))
+      );
+      const openReq = openTourRequests.find((r) => r.id === target.openRequestId);
+      if (
+        isVerifiedSession &&
+        firebaseUser &&
+        (isBootstrappedAdmin || openReq?.userId === firebaseUser.uid)
+      ) {
+        void updateOpenTourRequestStatusInDb(target.openRequestId, 'Matched').catch((err) =>
+          console.error('Open request matched DB error:', err)
+        );
+      }
+    }
     appendAudit(
       activeDashboard === 'admin' ? 'Admin' : 'Guide',
       `Guide Booking ${status}`,
       id
     );
+    const canGuideWrite =
+      target?.guideOwnerUid === firebaseUser?.uid ||
+      (status !== 'Completed' && target?.userId === firebaseUser?.uid);
     if (
       isVerifiedSession &&
       firebaseUser &&
-      (isBootstrappedAdmin ||
-        target?.userId === firebaseUser.uid ||
-        target?.guideOwnerUid === firebaseUser.uid)
+      (effectiveRole === 'admin' || canGuideWrite)
     ) {
-      void updateGuideBookingInDb(id, { status }).catch((err) =>
-        console.error('Guide booking status DB update error:', err)
-      );
+      void updateGuideBookingInDb(id, {
+        status,
+        ...(status === 'Confirmed' && agreedRate !== undefined ? { rateBdt: agreedRate } : {}),
+      })
+        .then(() => {
+          if (effectiveRole === 'admin') {
+            reportAdminResult('success', `Guide booking ${id} updated to ${status}.`);
+          } else if (activeDashboard === 'guide') {
+            reportGuideResult('success', `Booking ${id} updated to ${status}.`);
+          }
+        })
+        .catch((err) => {
+          console.error('Guide booking status DB update error:', err);
+          if (effectiveRole === 'admin') {
+            reportAdminResult('error', 'Failed to update guide booking in Firestore.');
+          } else if (activeDashboard === 'guide') {
+            reportGuideResult('error', 'Failed to update booking status in Firestore.');
+          }
+        });
+    } else if (activeDashboard === 'guide') {
+      reportGuideResult('success', `Demo booking ${id} updated locally to ${status}.`);
     }
   };
 
   const handleCounterGuideBooking = (
     id: string,
     counterFeeBdt: number,
-    counterNote: string
+    counterNote: string,
+    logisticsBreakdown?: LogisticsBreakdown
   ) => {
     const target = guideBookings.find((b) => b.id === id) as
       | (SavedGuideBooking & { guideOwnerUid?: string })
       | undefined;
+    const cleanFee = Math.min(200000, Math.max(500, Math.round(counterFeeBdt)));
+    const cleanNote = counterNote.trim().slice(0, 240) || 'Adjusted wage proposal';
+    const nextRound: NegotiationRound = {
+      by: 'guide',
+      amountBdt: cleanFee,
+      note: cleanNote,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+    const nextHistory: NegotiationRound[] = [...(target?.negotiationHistory ?? []), nextRound].slice(-20);
+
     setGuideBookings((prev) =>
       prev.map((b) =>
         b.id === id
-          ? { ...b, counterFeeBdt, counterNote, status: 'Countered' }
+          ? {
+              ...b,
+              counterFeeBdt: cleanFee,
+              counterNote: cleanNote,
+              status: 'Countered',
+              negotiationHistory: nextHistory,
+              ...(logisticsBreakdown ? { logisticsBreakdown } : {}),
+            }
           : b
       )
     );
-    appendAudit('Guide', `Sent Counter Offer ৳${counterFeeBdt}`, id);
+    appendAudit('Guide', `Sent Counter Offer ৳${cleanFee}`, id);
     if (
       isVerifiedSession &&
       firebaseUser &&
@@ -724,43 +1244,187 @@ export default function App() {
     ) {
       void updateGuideBookingInDb(id, {
         status: 'Countered',
-        counterFeeBdt,
-        counterNote,
-      }).catch((err) => console.error('Guide counter offer DB update error:', err));
+        counterFeeBdt: cleanFee,
+        counterNote: cleanNote,
+        negotiationHistory: nextHistory,
+        ...(logisticsBreakdown ? { logisticsBreakdown } : {}),
+      })
+        .then(() =>
+          reportGuideResult(
+            'success',
+            `Counter-wage ৳${cleanFee.toLocaleString('en-US')}/day sent for ${id}.`
+          )
+        )
+        .catch((err) => {
+          console.error('Guide counter offer DB update error:', err);
+          reportGuideResult('error', 'Failed to save counter-offer in Firestore.');
+        });
+    } else {
+      reportGuideResult(
+        'success',
+        `Demo counter-wage ৳${cleanFee.toLocaleString('en-US')}/day recorded locally.`
+      );
     }
+  };
+
+  const handleActivateGuideProfile = async (data: {
+    name: string;
+    district: string;
+    specialty: string;
+    phone: string;
+    dailyRateBdt: number;
+    packageRateBdt: number;
+    nidNumber: string;
+  }) => {
+    const newGuideId = firebaseUser
+      ? `guide-${firebaseUser.uid.slice(0, 10).toLowerCase()}`
+      : `guide-local-${Date.now()}`;
+    const cleanDaily = Math.min(50000, Math.max(500, Math.round(data.dailyRateBdt)));
+    const cleanPackage = Math.min(200000, Math.max(500, Math.round(data.packageRateBdt)));
+    const newGuide: TourGuide & { ownerUid?: string } = {
+      id: newGuideId,
+      name: data.name.trim().slice(0, 120),
+      nameBn: data.name.trim().slice(0, 120),
+      district: data.district.trim().slice(0, 120),
+      destinationId: 'nafakhum-remakri',
+      specialty: data.specialty.trim().slice(0, 240),
+      languages: ['Bangla', 'English'],
+      nidVerified: false,
+      nidNumber: data.nidNumber.trim().slice(0, 40),
+      touristPoliceCleared: false,
+      policeClearanceId: 'PENDING-POLICE-CHECK',
+      indigenousResidentBadge: null,
+      communityCert: null,
+      dailyRateBdt: cleanDaily,
+      packageRateBdt: cleanPackage,
+      packageLabel: 'Custom Local Escort + Jeep / Boat Coordination',
+      rating: 5,
+      tripsCompleted: 0,
+      phone: data.phone.trim().slice(0, 24),
+      availableThisWeek: true,
+      status: 'Pending Review',
+      maxGroupSize: 8,
+      blockedDates: [],
+      ...(firebaseUser ? { ownerUid: firebaseUser.uid } : {}),
+    };
+    if (isVerifiedSession && firebaseUser) {
+      await registerGuideInDb(firebaseUser.uid, newGuide, isBootstrappedAdmin);
+    }
+    setGuides((prev) => [newGuide, ...prev.filter((g) => g.id !== newGuideId)]);
+    setActiveGuideId(newGuideId);
+    if (firebaseUser) {
+      const updatedProfile: UserAccountProfile = {
+        uid: firebaseUser.uid,
+        displayName: userProfile?.displayName || newGuide.name,
+        role: 'guide',
+        homeDivision: userProfile?.homeDivision || 'Chattogram',
+        guideId: newGuideId,
+        verifiedBadge: userProfile?.verifiedBadge ?? false,
+        email: firebaseUser.email || userProfile?.email || '',
+        phone: newGuide.phone,
+        nidNumber: newGuide.nidNumber,
+        emergencyContactName: userProfile?.emergencyContactName,
+        emergencyContactPhone: userProfile?.emergencyContactPhone,
+        preferredMfsMethod: userProfile?.preferredMfsMethod || 'bKash',
+        preferredMfsNumber: userProfile?.preferredMfsNumber,
+      };
+      if (isVerifiedSession) {
+        await saveUserAccountProfile(updatedProfile);
+      }
+      setUserProfile(updatedProfile);
+    }
+    appendAudit('Guide', 'Activated Personal Tour Guide Listing', newGuide.name);
+    reportGuideResult(
+      'success',
+      'Personal Tour Guide listing activated and submitted for KYC review.'
+    );
   };
 
   const handleWithdrawEarnings = (withdrawal: GuideWithdrawal) => {
     setGuideWithdrawals((prev) => [withdrawal, ...prev]);
     appendAudit('Guide', `Instant ${withdrawal.method} Withdrawal`, `৳${withdrawal.amountBdt}`);
     if (isVerifiedSession && firebaseUser) {
-      void createWithdrawalInDb(firebaseUser.uid, withdrawal).catch((err) =>
-        console.error('Withdrawal DB save error:', err)
-      );
+      void createWithdrawalInDb(firebaseUser.uid, withdrawal)
+        .then(() =>
+          reportGuideResult(
+            'success',
+            `Settled ৳${withdrawal.amountBdt.toLocaleString('en-US')} via ${withdrawal.method} (${withdrawal.id}).`
+          )
+        )
+        .catch((err) => {
+          console.error('Withdrawal DB save error:', err);
+          reportGuideResult('error', 'Could not record withdrawal in Firestore.');
+        });
     }
   };
 
   const handleUpdateDestinationCondition = (destId: string, liveCondition: string) => {
+    const targetDest = destinations.find((d) => d.id === destId);
     setDestinations((prev) =>
       prev.map((d) => (d.id === destId ? { ...d, liveCondition } : d))
     );
     appendAudit('Guide', 'Updated Trail Condition', destId);
+    if (isVerifiedSession && firebaseUser) {
+      void updateDestinationLiveConditionInDb(destId, liveCondition, {
+        crowdMeter: targetDest?.crowdMeter || 'Moderate',
+        permitRules: targetDest?.permitRules || [],
+      })
+        .then(() =>
+          reportGuideResult(
+            'success',
+            `Live trail report published for ${targetDest?.name || destId}.`
+          )
+        )
+        .catch((err) => {
+          console.error('Guide trail condition DB update error:', err);
+          reportGuideResult('error', 'Could not publish trail condition to Firestore.');
+        });
+    }
   };
 
   // Admin Operations Handlers
+  const isAdminSession = effectiveRole === 'admin' && isVerifiedSession;
+
   const handleUpdateDestination = (id: string, patch: Partial<Destination>) => {
-    setDestinations((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
-    appendAudit('Admin', 'Updated Destination Procedure', id);
+    const existingDest = destinations.find((d) => d.id === id);
+    if (!existingDest) return;
+    const updatedDest: Destination = { ...existingDest, ...patch };
+    setDestinations((prev) => prev.map((d) => (d.id === id ? updatedDest : d)));
+    appendAudit('Admin', 'Updated Destination Procedure', updatedDest.name);
+    if (isAdminSession) {
+      void upsertDestinationConditionInDb(updatedDest)
+        .then(() => reportAdminResult('success', `Saved live rules & conditions for ${updatedDest.name}.`))
+        .catch((err) => {
+          console.error('Destination condition DB error:', err);
+          reportAdminResult('error', 'Failed to sync destination rules to Firestore.');
+        });
+    }
   };
 
   const handleUpdateStay = (id: string, patch: Partial<StayListing>) => {
     const existingStay = stays.find((s) => s.id === id);
     setStays((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
-    appendAudit('Admin', 'Updated Stay Compliance', id);
-    if (isBootstrappedAdmin && existingStay) {
-      void updateStayInDb(existingStay, patch).catch((err) =>
-        console.error('Stay update DB error:', err)
-      );
+    appendAudit('Admin', 'Updated Stay Compliance', existingStay?.name || id);
+    if (isAdminSession && existingStay) {
+      void updateStayInDb(existingStay, patch)
+        .then(() => reportAdminResult('success', `Updated compliance for ${existingStay.name}.`))
+        .catch((err) => {
+          console.error('Stay update DB error:', err);
+          reportAdminResult('error', 'Failed to update stay listing in Firestore.');
+        });
+    }
+  };
+
+  const handleAddStay = (stay: StayListing) => {
+    setStays((prev) => [stay, ...prev]);
+    appendAudit('Admin', 'Added Stay / Houseboat Listing', stay.name);
+    if (isAdminSession) {
+      void updateStayInDb(stay, {})
+        .then(() => reportAdminResult('success', `Published ${stay.name} to catalog.`))
+        .catch((err) => {
+          console.error('Add stay DB error:', err);
+          reportAdminResult('error', 'Failed to publish stay listing to Firestore.');
+        });
     }
   };
 
@@ -776,12 +1440,15 @@ export default function App() {
     if (
       isVerifiedSession &&
       firebaseUser &&
-      (isBootstrappedAdmin ||
+      (isAdminSession ||
         (status === 'Cancelled' && existingBooking?.userId === firebaseUser.uid))
     ) {
-      void updateStayBookingInDb(id, { status }).catch((err) =>
-        console.error('Stay booking status DB update error:', err)
-      );
+      void updateStayBookingInDb(id, { status })
+        .then(() => reportAdminResult('success', `Stay booking ${id} marked ${status}.`))
+        .catch((err) => {
+          console.error('Stay booking status DB update error:', err);
+          reportAdminResult('error', 'Failed to update stay booking status.');
+        });
     }
   };
 
@@ -791,20 +1458,26 @@ export default function App() {
   ) => {
     setStayBookings((prev) => prev.map((b) => (b.id === id ? { ...b, auditStatus } : b)));
     appendAudit('Admin', `MFS Transaction ${auditStatus}`, id);
-    if (isBootstrappedAdmin) {
-      void updateStayBookingInDb(id, { auditStatus }).catch((err) =>
-        console.error('Stay audit DB update error:', err)
-      );
+    if (isAdminSession) {
+      void updateStayBookingInDb(id, { auditStatus })
+        .then(() => reportAdminResult('success', `MFS transaction ${id} marked ${auditStatus}.`))
+        .catch((err) => {
+          console.error('Stay audit DB update error:', err);
+          reportAdminResult('error', 'Failed to update MFS audit status.');
+        });
     }
   };
 
   const handleUpdateGuide = (id: string, patch: Partial<TourGuide>) => {
     setGuides((prev) => prev.map((g) => (g.id === id ? { ...g, ...patch } : g)));
     appendAudit('Admin', 'Updated Guide KYC / Status', id);
-    if (isBootstrappedAdmin) {
-      void updateGuideInDb(id, patch).catch((err) =>
-        console.error('Admin guide update DB error:', err)
-      );
+    if (isAdminSession) {
+      void updateGuideInDb(id, patch)
+        .then(() => reportAdminResult('success', `Updated guide record ${id}.`))
+        .catch((err) => {
+          console.error('Admin guide update DB error:', err);
+          reportAdminResult('error', 'Failed to update guide KYC status.');
+        });
     }
   };
 
@@ -812,9 +1485,28 @@ export default function App() {
     setGuides((prev) => [guide, ...prev]);
     appendAudit('Admin', 'Onboarded Guide Applicant', guide.name);
     if (isVerifiedSession && firebaseUser) {
-      void registerGuideInDb(firebaseUser.uid, guide, isBootstrappedAdmin).catch((err) =>
-        console.error('Register guide DB error:', err)
-      );
+      void registerGuideInDb(firebaseUser.uid, guide, isAdminSession)
+        .then(() => reportAdminResult('success', `Onboarded ${guide.name} to KYC queue.`))
+        .catch((err) => {
+          console.error('Register guide DB error:', err);
+          reportAdminResult('error', 'Failed to register new guide applicant.');
+        });
+    }
+  };
+
+  const handleUpdateOpenRequestStatus = (
+    id: string,
+    status: OpenTravelerRequest['status']
+  ) => {
+    setOpenTourRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
+    appendAudit('Admin', `Open Trip Lead ${status}`, id);
+    if (isAdminSession) {
+      void updateOpenTourRequestStatusInDb(id, status)
+        .then(() => reportAdminResult('success', `Open lead ${id} updated to ${status}.`))
+        .catch((err) => {
+          console.error('Open lead status DB error:', err);
+          reportAdminResult('error', 'Failed to update open lead status.');
+        });
     }
   };
 
@@ -824,20 +1516,26 @@ export default function App() {
   ) => {
     setTripQuotes((prev) => prev.map((q) => (q.id === id ? { ...q, status } : q)));
     appendAudit('Admin', `Quote ${status}`, id);
-    if (isBootstrappedAdmin) {
-      void updateTripQuoteStatusInDb(id, status).catch((err) =>
-        console.error('Quote status DB error:', err)
-      );
+    if (isAdminSession) {
+      void updateTripQuoteStatusInDb(id, status)
+        .then(() => reportAdminResult('success', `Trip quote ${id} marked ${status}.`))
+        .catch((err) => {
+          console.error('Quote status DB error:', err);
+          reportAdminResult('error', 'Failed to update trip quote status.');
+        });
     }
   };
 
   const handlePublishAlert = (alert: WeatherAlert) => {
     setWeatherAlerts((prev) => [alert, ...prev]);
     appendAudit('Admin', 'Published Safety Broadcast', alert.title);
-    if (isBootstrappedAdmin) {
-      void publishAlertInDb(alert).catch((err) =>
-        console.error('Publish alert DB error:', err)
-      );
+    if (isAdminSession) {
+      void publishAlertInDb(alert)
+        .then(() => reportAdminResult('success', `Broadcast published: ${alert.title}`))
+        .catch((err) => {
+          console.error('Publish alert DB error:', err);
+          reportAdminResult('error', 'Failed to publish safety advisory.');
+        });
     }
   };
 
@@ -848,20 +1546,31 @@ export default function App() {
       prev.map((a) => (a.id === id ? { ...a, isUrgentBroadcast: nextUrgent } : a))
     );
     appendAudit('Admin', 'Toggled Urgent Top Banner', id);
-    if (isBootstrappedAdmin) {
-      void toggleUrgentAlertInDb(id, nextUrgent).catch((err) =>
-        console.error('Toggle urgent alert DB error:', err)
-      );
+    if (isAdminSession) {
+      void toggleUrgentAlertInDb(id, nextUrgent)
+        .then(() =>
+          reportAdminResult(
+            'success',
+            nextUrgent ? 'Pinned urgent banner across app.' : 'Cleared urgent top banner.'
+          )
+        )
+        .catch((err) => {
+          console.error('Toggle urgent alert DB error:', err);
+          reportAdminResult('error', 'Failed to toggle urgent banner.');
+        });
     }
   };
 
   const handleRemoveAlert = (id: string) => {
     setWeatherAlerts((prev) => prev.filter((a) => a.id !== id));
     appendAudit('Admin', 'Archived Safety Bulletin', id);
-    if (isBootstrappedAdmin) {
-      void removeAlertInDb(id).catch((err) =>
-        console.error('Remove alert DB error:', err)
-      );
+    if (isAdminSession) {
+      void removeAlertInDb(id)
+        .then(() => reportAdminResult('success', 'Archived safety bulletin.'))
+        .catch((err) => {
+          console.error('Remove alert DB error:', err);
+          reportAdminResult('error', 'Failed to archive safety bulletin.');
+        });
     }
   };
 
@@ -871,27 +1580,41 @@ export default function App() {
     setCommunityPosts((prev) =>
       prev.map((p) => (p.id === id ? { ...p, flagged: nextFlagged } : p))
     );
-    appendAudit('Admin', 'Moderated Community Post', id);
-    if (isBootstrappedAdmin) {
-      void updateCommunityPostInDb(id, { flagged: nextFlagged }).catch((err) =>
-        console.error('Moderate post DB error:', err)
-      );
+    appendAudit('Admin', nextFlagged ? 'Hid Community Post' : 'Restored Community Post', id);
+    if (isAdminSession) {
+      void updateCommunityPostInDb(id, { flagged: nextFlagged })
+        .then(() =>
+          reportAdminResult(
+            'success',
+            nextFlagged ? 'Post hidden from traveler feed.' : 'Post restored to public feed.'
+          )
+        )
+        .catch((err) => {
+          console.error('Moderate post DB error:', err);
+          reportAdminResult('error', 'Failed to update post moderation status.');
+        });
     }
   };
 
-  const handleRegisterAccountAsGuide = async (data: {
-    name: string;
-    district: string;
-    specialty: string;
-    phone: string;
-    dailyRateBdt: number;
-    nidNumber: string;
-  }) => {
+  const handleDeleteCommunityPost = (id: string) => {
+    setCommunityPosts((prev) => prev.filter((p) => p.id !== id));
+    appendAudit('Admin', 'Deleted Community Post', id);
+    if (isAdminSession) {
+      void deleteCommunityPostInDb(id)
+        .then(() => reportAdminResult('success', 'Community post permanently deleted.'))
+        .catch((err) => {
+          console.error('Delete post DB error:', err);
+          reportAdminResult('error', 'Failed to delete community post.');
+        });
+    }
+  };
+
+  const handleRegisterAccountAsGuide = async (data: PendingGuideApplication) => {
     if (!firebaseUser || !firebaseUser.emailVerified) {
       throw new Error('Verified account required to register as a tour guide.');
     }
     const newGuideId = `guide-${firebaseUser.uid.slice(0, 10).toLowerCase()}`;
-    const newGuide: TourGuide = {
+    const newGuide: TourGuide & { ownerUid?: string } = {
       id: newGuideId,
       name: data.name,
       nameBn: data.name,
@@ -913,6 +1636,9 @@ export default function App() {
       phone: data.phone,
       availableThisWeek: true,
       status: 'Pending Review',
+      maxGroupSize: 8,
+      blockedDates: [],
+      ownerUid: firebaseUser.uid,
     };
 
     await registerGuideInDb(firebaseUser.uid, newGuide, isBootstrappedAdmin);
@@ -931,8 +1657,9 @@ export default function App() {
       nidNumber: data.nidNumber,
       emergencyContactName: userProfile?.emergencyContactName,
       emergencyContactPhone: userProfile?.emergencyContactPhone,
-      preferredMfsMethod: userProfile?.preferredMfsMethod || 'bKash',
-      preferredMfsNumber: userProfile?.preferredMfsNumber,
+      preferredMfsMethod:
+        data.preferredMfsMethod || userProfile?.preferredMfsMethod || 'bKash',
+      preferredMfsNumber: data.preferredMfsNumber || userProfile?.preferredMfsNumber,
     };
     await saveUserAccountProfile(updatedProfile);
     setUserProfile(updatedProfile);
@@ -1040,19 +1767,24 @@ export default function App() {
         activeDashboard={activeDashboard}
         activeSection={activeSection}
         onNavigateHome={handleNavigateHome}
+        onSelectPortal={(portal) => {
+          navigateToPortal(portal);
+        }}
         activeGuideTab={guideTab}
         onSelectGuideTab={(tab) => {
-          setActiveDashboard('guide');
+          navigateToPortal('guide');
           setGuideTab(tab);
         }}
         activeAdminTab={adminTab}
         onSelectAdminTab={(tab) => {
-          setActiveDashboard('admin');
+          navigateToPortal('admin');
           setAdminTab(tab);
         }}
         accountLabel={accountLabel}
-        onOpenAccount={() => setAuthModalOpen(true)}
+        onOpenAccount={handleOpenAccountOrPortalLogin}
         onSignOut={handleSignOut}
+        destinations={destinations}
+        onInspectDestination={(dest) => setActiveModalDest(dest)}
       />
 
       {/* Role-isolated Portal Session Indicator Banner */}
@@ -1060,13 +1792,14 @@ export default function App() {
         <div className="bg-emerald-900 text-emerald-100 border-b border-emerald-950">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" aria-hidden="true" />
               <span className="font-semibold text-white">
                 {lang === 'bn' ? 'ট্যুর গাইড পার্টনার সেশন:' : 'Tour Guide Partner Session:'}
               </span>
               <span>
                 {userProfile?.displayName ||
-                  guides.find((g) => g.id === activeGuideId)?.name ||
+                  boundGuide?.name ||
+                  guides.find((g) => g.id === effectiveGuideId)?.name ||
                   'Verified Guide Partner'}
               </span>
               <span className="hidden md:inline text-emerald-300/80">· Isolated Partner Workspace</span>
@@ -1074,7 +1807,10 @@ export default function App() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setAuthModalOpen(true)}
+                onClick={() => {
+                  setAuthModalPortal('guide');
+                  setAuthModalOpen(true);
+                }}
                 className="px-2.5 py-1 rounded bg-emerald-800 hover:bg-emerald-700 text-white font-medium transition-colors cursor-pointer"
               >
                 {lang === 'bn' ? 'প্রোফাইল সেটিংস' : 'Profile Settings'}
@@ -1095,7 +1831,7 @@ export default function App() {
         <div className="bg-purple-950 text-purple-100 border-b border-purple-900">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-purple-400 animate-pulse" />
+              <ShieldAlert className="w-4 h-4 text-purple-300 shrink-0" aria-hidden="true" />
               <span className="font-semibold text-white">
                 {lang === 'bn' ? 'অ্যাডমিনিস্ট্রেটর সিকিউর সেশন:' : 'Administrator Privileged Session:'}
               </span>
@@ -1105,7 +1841,10 @@ export default function App() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setAuthModalOpen(true)}
+                onClick={() => {
+                  setAuthModalPortal('admin');
+                  setAuthModalOpen(true);
+                }}
                 className="px-2.5 py-1 rounded bg-purple-900 hover:bg-purple-800 text-white font-medium transition-colors cursor-pointer"
               >
                 {lang === 'bn' ? 'অ্যাডমিন প্রোফাইল' : 'Admin Profile'}
@@ -1124,7 +1863,38 @@ export default function App() {
 
       {/* Main Active Viewport */}
       <main className="flex-1 flex flex-col">
-        {!isAuthorizedForDashboard(activeDashboard) ? (
+        {effectiveRole === 'guest' &&
+        (activeDashboard === 'guide' ||
+          activeDashboard === 'admin' ||
+          showTravelerLoginPage) ? (
+          <PortalAuthView
+            variant="page"
+            selectedPortal={showTravelerLoginPage ? 'traveler' : activeDashboard}
+            onSwitchPortal={(portal) => {
+              if (portal === 'traveler') {
+                navigateToPortal('traveler');
+                setShowTravelerLoginPage(true);
+              } else {
+                navigateToPortal(portal);
+              }
+            }}
+            onBackToExplorer={() => {
+              navigateToPortal('traveler');
+              setShowTravelerLoginPage(false);
+            }}
+            firebaseUser={firebaseUser}
+            profile={userProfile}
+            openLeadsCount={openTourRequests.filter((r) => r.status === 'Open').length}
+            onProfileSaved={(updated) => {
+              setUserProfile(updated);
+              if (updated.role === 'guide' && updated.guideId) {
+                setActiveGuideId(updated.guideId);
+              }
+            }}
+            onRegisterAsGuide={handleRegisterAccountAsGuide}
+            onAuthComplete={() => setShowTravelerLoginPage(false)}
+          />
+        ) : !isAuthorizedForDashboard(activeDashboard) ? (
           <AccessRestrictedGuard
             lang={lang}
             currentRole={effectiveRole}
@@ -1132,11 +1902,14 @@ export default function App() {
             userDisplayName={userProfile?.displayName || firebaseUser?.displayName}
             userEmail={firebaseUser?.email}
             onNavigateToAuthorized={() => {
-              if (effectiveRole === 'admin') setActiveDashboard('admin');
-              else if (effectiveRole === 'guide') setActiveDashboard('guide');
-              else setActiveDashboard('traveler');
+              if (effectiveRole === 'admin') navigateToPortal('admin');
+              else if (effectiveRole === 'guide') navigateToPortal('guide');
+              else navigateToPortal('traveler');
             }}
-            onOpenAuthModal={() => setAuthModalOpen(true)}
+            onOpenAuthModal={() => {
+              setAuthModalPortal(activeDashboard);
+              setAuthModalOpen(true);
+            }}
             onSignOut={handleSignOut}
           />
         ) : (
@@ -1158,8 +1931,13 @@ export default function App() {
                 onConfirmStayBooking={handleConfirmStayBooking}
                 guides={guides}
                 guideBookings={guideBookings}
+                openTourRequests={openTourRequests}
+                onCreateOpenRequest={handleCreateOpenRequest}
                 onBookGuide={handleBookGuide}
                 onAcceptGuideCounter={handleAcceptGuideCounter}
+                onTravelerCounterGuide={handleTravelerCounterGuide}
+                onDeclineGuideBooking={handleDeclineGuideBooking}
+                onSendBookingChat={handleSendBookingChat}
                 savedOfflineRoutes={savedOfflineRoutes}
                 onSaveOfflineRoute={handleSaveOfflineRoute}
                 weatherAlerts={weatherAlerts}
@@ -1171,6 +1949,8 @@ export default function App() {
                 onOpenVault={() => setVaultOpen(true)}
                 onSignVoucher={handleSignVoucher}
                 navCommand={navCommand}
+                userRole={effectiveRole}
+                onOpenPortalLogin={(portal) => handleOpenAccountOrPortalLogin(portal)}
               />
             )}
 
@@ -1178,13 +1958,22 @@ export default function App() {
               <TourGuideDashboard
                 lang={lang}
                 guides={guides}
-                activeGuideId={activeGuideId}
+                activeGuideId={effectiveGuideId}
+                userDisplayName={userProfile?.displayName || firebaseUser?.displayName || undefined}
+                userPhone={userProfile?.phone}
+                userNidNumber={userProfile?.nidNumber}
+                isAccountBoundGuide={isAccountBoundGuide}
                 onSelectActiveGuide={setActiveGuideId}
+                onActivateGuideProfile={handleActivateGuideProfile}
                 onToggleGuideAvailability={handleToggleGuideAvailability}
                 onUpdateGuideRates={handleUpdateGuideRates}
+                onUpdateBlockedDates={handleUpdateBlockedDates}
                 guideBookings={guideBookings}
+                openTourRequests={openTourRequests}
+                onSendGuideProposal={handleSendGuideProposal}
                 onUpdateGuideBookingStatus={handleUpdateGuideBookingStatus}
                 onCounterGuideBooking={handleCounterGuideBooking}
+                onSendBookingChat={handleSendBookingChat}
                 guideWithdrawals={guideWithdrawals}
                 onWithdrawEarnings={handleWithdrawEarnings}
                 destinations={destinations}
@@ -1193,6 +1982,8 @@ export default function App() {
                 onAddReply={handleAddCommunityReply}
                 controlledTab={guideTab}
                 onTabChange={setGuideTab}
+                actionFeedback={guideActionFeedback}
+                onDismissFeedback={() => setGuideActionFeedback(null)}
               />
             )}
 
@@ -1203,6 +1994,7 @@ export default function App() {
                 onUpdateDestination={handleUpdateDestination}
                 stays={stays}
                 onUpdateStay={handleUpdateStay}
+                onAddStay={handleAddStay}
                 stayBookings={stayBookings}
                 onUpdateStayBookingStatus={handleUpdateStayBookingStatus}
                 onAuditStayTransaction={handleAuditStayTransaction}
@@ -1211,6 +2003,9 @@ export default function App() {
                 onAddGuide={handleAddGuide}
                 guideBookings={guideBookings}
                 onUpdateGuideBookingStatus={handleUpdateGuideBookingStatus}
+                openTourRequests={openTourRequests}
+                onUpdateOpenRequestStatus={handleUpdateOpenRequestStatus}
+                guideWithdrawals={guideWithdrawals}
                 tripQuotes={tripQuotes}
                 onUpdateQuoteStatus={handleUpdateQuoteStatus}
                 weatherAlerts={weatherAlerts}
@@ -1219,8 +2014,11 @@ export default function App() {
                 onRemoveAlert={handleRemoveAlert}
                 communityPosts={communityPosts}
                 onModeratePost={handleModeratePost}
+                onDeletePost={handleDeleteCommunityPost}
                 onAddAdminReply={handleAddCommunityReply}
                 auditLog={auditLog}
+                actionFeedback={adminActionFeedback}
+                onDismissFeedback={() => setAdminActionFeedback(null)}
                 controlledTab={adminTab}
                 onTabChange={setAdminTab}
               />
@@ -1234,7 +2032,7 @@ export default function App() {
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
-              <span className="font-display text-lg font-semibold text-white">BrhomonBD</span>
+              <span className="font-display text-lg font-semibold text-white">BhromonBangladesh</span>
               {effectiveRole === 'guide' ? (
                 <span className="text-[11px] font-medium text-emerald-400 bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-800">
                   Tour Guide Partner Network
@@ -1249,19 +2047,6 @@ export default function App() {
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-400 max-w-xl leading-relaxed">
-              House 14, Road 11, Banani, Dhaka 1213, Bangladesh · hello@brhomonbd.com · +880
-              1700-482910. Maps powered by Google Maps Platform (subject to{' '}
-              <a
-                href="https://maps.google.com/help/terms_maps/?utm_campaign=gmp_mcp_codeassist_v1_aistudio"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline hover:text-slate-200"
-              >
-                Google Maps End User Terms
-              </a>
-              ).
-            </p>
           </div>
 
           {/* Role-filtered Footer Links */}
@@ -1280,14 +2065,21 @@ export default function App() {
                   onClick={() => setGuideTab('requests')}
                   className="hover:text-white transition-colors cursor-pointer"
                 >
-                  Tour Requests
+                  Requests &amp; Leads
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGuideTab('calendar')}
+                  className="hover:text-white transition-colors cursor-pointer"
+                >
+                  Calendar &amp; Rates
                 </button>
                 <button
                   type="button"
                   onClick={() => setGuideTab('checklists')}
                   className="hover:text-white transition-colors cursor-pointer"
                 >
-                  Checklists &amp; Convoy
+                  Checkpost Ops &amp; SOS
                 </button>
                 <button
                   type="button"
@@ -1380,17 +2172,33 @@ export default function App() {
                   Safety &amp; SOS
                 </button>
                 {effectiveRole === 'guest' && (
-                  <button
-                    type="button"
-                    onClick={() => setAuthModalOpen(true)}
-                    className="text-emerald-400 hover:text-emerald-300 font-medium transition-colors cursor-pointer"
-                  >
-                    Guide / Partner Portal
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenAccountOrPortalLogin('traveler')}
+                      className="text-emerald-400 hover:text-emerald-300 font-medium transition-colors cursor-pointer"
+                    >
+                      Traveler Login
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateToPortal('guide')}
+                      className="text-emerald-400 hover:text-emerald-300 font-medium transition-colors cursor-pointer"
+                    >
+                      Tour Guide Portal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateToPortal('admin')}
+                      className="text-purple-300 hover:text-purple-200 font-medium transition-colors cursor-pointer"
+                    >
+                      Admin Console
+                    </button>
+                  </>
                 )}
               </>
             )}
-            <span className="text-slate-500">© 2026 BrhomonBD</span>
+            <span className="text-slate-500">© 2026 BhromonBangladesh</span>
           </div>
         </div>
       </footer>
@@ -1415,6 +2223,8 @@ export default function App() {
 
       <AuthAccountModal
         open={authModalOpen}
+        initialPortal={authModalPortal}
+        openLeadsCount={openTourRequests.filter((r) => r.status === 'Open').length}
         onClose={() => setAuthModalOpen(false)}
         firebaseUser={firebaseUser}
         profile={userProfile}
@@ -1426,6 +2236,9 @@ export default function App() {
           }
         }}
         onRegisterAsGuide={handleRegisterAccountAsGuide}
+        onPortalSwitched={(portal) => {
+          navigateToPortal(portal);
+        }}
       />
     </div>
   );

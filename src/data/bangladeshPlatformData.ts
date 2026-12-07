@@ -59,7 +59,25 @@ export interface TourGuide {
   tripsCompleted: number;
   phone: string;
   availableThisWeek: boolean;
+  blockedDates?: string[];
+  maxGroupSize?: number;
   status: 'Active' | 'Pending Review' | 'Suspended';
+}
+
+export interface OpenTravelerRequest {
+  id: string;
+  userId?: string;
+  travelerAlias: string;
+  district: string;
+  destinationName: string;
+  preferredDate: string;
+  durationDays: number;
+  groupSize: number;
+  budgetDailyBdt: number;
+  packagePreference: 'Guide Only' | 'Guide + Transport';
+  meetupPoint: string;
+  notes: string;
+  status: 'Open' | 'Matched' | 'Closed';
 }
 
 export interface GuideWithdrawal {
@@ -754,5 +772,68 @@ export const INITIAL_TRIP_QUOTES: TripQuoteRequest[] = [
     notes: 'Need registered Marma trail guide and 4x4 Chander Gari from Bandarban.',
     status: 'Itinerary Sent',
     createdAt: 'Yesterday · 4:40 PM',
+  },
+];
+
+export const INITIAL_OPEN_TRAVELER_REQUESTS: OpenTravelerRequest[] = [
+  {
+    id: 'REQ-88412',
+    userId: 'demo-traveler-sajid',
+    travelerAlias: 'Sajid Mahmood (Dhaka)',
+    district: 'Bandarban (Thanchi & Keokradong)',
+    destinationName: 'Nafakhum & Amiakhum River Trek',
+    preferredDate: '2026-12-26',
+    durationDays: 3,
+    groupSize: 6,
+    budgetDailyBdt: 7800,
+    packagePreference: 'Guide + Transport',
+    meetupPoint: 'Thanchi BGB Checkpost Gate',
+    notes: 'Group of 6 experienced trekkers carrying NIDs. Need a Remakri engine boat, reserved Chander Gari from Bandarban, and local Marma guide.',
+    status: 'Open',
+  },
+  {
+    id: 'REQ-88390',
+    userId: 'demo-traveler-tasnim',
+    travelerAlias: 'Tasnim Akter (Chattogram)',
+    district: 'Rangamati & Sajek Valley',
+    destinationName: 'Sajek Valley & Konglak Para Ridge',
+    preferredDate: '2026-12-24',
+    durationDays: 2,
+    groupSize: 8,
+    budgetDailyBdt: 8500,
+    packagePreference: 'Guide + Transport',
+    meetupPoint: 'Baghaihat Army Escort Convoy Gate',
+    notes: 'Family group aiming for the 10:30 AM morning convoy. Need a licensed 4x4 Jeep slot + Lusai cottage coordination.',
+    status: 'Open',
+  },
+  {
+    id: 'REQ-88341',
+    userId: 'demo-traveler-rafi',
+    travelerAlias: 'Rafiul Islam (Sylhet)',
+    district: 'Sunamganj & Tanguar Haor',
+    destinationName: 'Tanguar Haor Watchtower & Tekerghat',
+    preferredDate: '2026-12-28',
+    durationDays: 2,
+    groupSize: 5,
+    budgetDailyBdt: 3200,
+    packagePreference: 'Guide Only',
+    meetupPoint: 'Tahirpur Main Boat Ghat',
+    notes: 'Houseboat is already reserved; need an experienced haor guide who knows quiet birding channels and Jadukata sunrise spots.',
+    status: 'Open',
+  },
+  {
+    id: 'REQ-88295',
+    userId: 'demo-traveler-nabila',
+    travelerAlias: 'Nabila Chowdhury (Dhaka)',
+    district: 'Khulna & Sundarbans',
+    destinationName: 'Sundarbans Kotka & Harbaria Sanctuary',
+    preferredDate: '2027-01-04',
+    durationDays: 3,
+    groupSize: 4,
+    budgetDailyBdt: 10500,
+    packagePreference: 'Guide + Transport',
+    meetupPoint: 'Mongla Forest Checkpost Pier',
+    notes: 'Need Forest Department permit liaison, quiet row-dinghy creek excursion at dawn, and wildlife naturalist guide.',
+    status: 'Open',
   },
 ];

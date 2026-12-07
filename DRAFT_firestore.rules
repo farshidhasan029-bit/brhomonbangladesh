@@ -101,6 +101,7 @@ service cloud.firestore {
           'touristPoliceCleared', 'policeClearanceId', 'indigenousResidentBadge',
           'communityCert', 'dailyRateBdt', 'packageRateBdt', 'packageLabel',
           'rating', 'tripsCompleted', 'phone', 'availableThisWeek',
+          'blockedDates', 'maxGroupSize',
           'status', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id) && data.id == guideId
@@ -124,6 +125,8 @@ service cloud.firestore {
         && data.tripsCompleted is number && data.tripsCompleted >= 0
         && isBoundedString(data.phone, 6, 24)
         && data.availableThisWeek is bool
+        && (!('blockedDates' in data) || (data.blockedDates is list && data.blockedDates.size() <= 60))
+        && (!('maxGroupSize' in data) || (data.maxGroupSize is number && data.maxGroupSize >= 1 && data.maxGroupSize <= 40))
         && data.status in ['Active', 'Pending Review', 'Suspended']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -173,6 +176,8 @@ service cloud.firestore {
           'travelerName', 'travelerPhone', 'tripDate', 'groupSize',
           'meetupLocation', 'district', 'phone', 'packageType',
           'offeredFeeBdt', 'rateBdt', 'counterFeeBdt', 'counterNote',
+          'durationDays', 'initiatedBy', 'openRequestId',
+          'negotiationHistory', 'logisticsBreakdown', 'chatMessages',
           'voucherCode', 'status', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id) && data.id == bookingId
@@ -188,12 +193,48 @@ service cloud.firestore {
         && isBoundedString(data.district, 2, 120)
         && isBoundedString(data.phone, 6, 24)
         && isBoundedString(data.packageType, 2, 160)
-        && data.offeredFeeBdt is number && data.offeredFeeBdt >= 500 && data.offeredFeeBdt <= 100000
-        && data.rateBdt is number && data.rateBdt >= 500 && data.rateBdt <= 100000
-        && (!('counterFeeBdt' in data) || (data.counterFeeBdt is number && data.counterFeeBdt >= 500 && data.counterFeeBdt <= 100000))
+        && data.offeredFeeBdt is number && data.offeredFeeBdt >= 500 && data.offeredFeeBdt <= 200000
+        && data.rateBdt is number && data.rateBdt >= 500 && data.rateBdt <= 200000
+        && (!('counterFeeBdt' in data) || (data.counterFeeBdt is number && data.counterFeeBdt >= 500 && data.counterFeeBdt <= 200000))
         && (!('counterNote' in data) || isBoundedString(data.counterNote, 0, 240))
+        && (!('durationDays' in data) || (data.durationDays is number && data.durationDays >= 1 && data.durationDays <= 30))
+        && (!('initiatedBy' in data) || data.initiatedBy in ['traveler', 'guide'])
+        && (!('openRequestId' in data) || isBoundedString(data.openRequestId, 0, 64))
+        && (!('negotiationHistory' in data) || (data.negotiationHistory is list && data.negotiationHistory.size() <= 20))
+        && (!('logisticsBreakdown' in data) || data.logisticsBreakdown is map)
+        && (!('chatMessages' in data) || (data.chatMessages is list && data.chatMessages.size() <= 40))
         && (!('voucherCode' in data) || isBoundedString(data.voucherCode, 0, 32))
-        && data.status in ['Requested', 'Countered', 'Confirmed', 'Completed', 'Declined']
+        && data.status in ['Requested', 'Guide Proposal', 'Countered', 'Traveler Countered', 'Confirmed', 'Completed', 'Declined']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOpenTourRequest(data, requestId) {
+      return data.keys().hasAll([
+        'id', 'userId', 'travelerAlias', 'district', 'destinationName',
+        'preferredDate', 'durationDays', 'groupSize', 'budgetDailyBdt',
+        'packagePreference', 'meetupPoint', 'notes', 'status',
+        'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'travelerAlias', 'district', 'destinationName',
+          'preferredDate', 'durationDays', 'groupSize', 'budgetDailyBdt',
+          'packagePreference', 'meetupPoint', 'notes', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == requestId
+        && isValidId(data.userId)
+        && isBoundedString(data.travelerAlias, 2, 120)
+        && isBoundedString(data.district, 2, 120)
+        && isBoundedString(data.destinationName, 2, 160)
+        && isBoundedString(data.preferredDate, 4, 20)
+        && data.durationDays is number && data.durationDays >= 1 && data.durationDays <= 30
+        && data.groupSize is number && data.groupSize >= 1 && data.groupSize <= 50
+        && data.budgetDailyBdt is number && data.budgetDailyBdt >= 500 && data.budgetDailyBdt <= 200000
+        && data.packagePreference in ['Guide Only', 'Guide + Transport']
+        && isBoundedString(data.meetupPoint, 2, 160)
+        && isBoundedString(data.notes, 0, 600)
+        && data.status in ['Open', 'Matched', 'Closed']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -348,15 +389,15 @@ service cloud.firestore {
         && (
           isAdmin() || (
             isOwner(userId)
+            && incoming().role == existing().role
             && incoming().verifiedBadge == existing().verifiedBadge
-            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'homeDivision', 'guideId', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'homeDivision', 'guideId', 'updatedAt'])
           )
         );
 
       allow delete: if isValidId(userId) && isAdmin();
 
       match /private/{docId} {
-        // Master Gate: parent /users/{userId} must exist
         allow get: if isValidId(userId) && isValidId(docId)
           && exists(/databases/$(database)/documents/users/$(userId))
           && (isOwner(userId) || isAdmin());
@@ -431,7 +472,9 @@ service cloud.firestore {
           isAdmin() || (
             isOwner(existing().ownerUid)
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'availableThisWeek', 'dailyRateBdt', 'packageRateBdt', 'updatedAt'
+              'availableThisWeek', 'dailyRateBdt', 'packageRateBdt',
+              'packageLabel', 'specialty', 'district', 'languages',
+              'phone', 'blockedDates', 'maxGroupSize', 'updatedAt'
             ])
           )
         );
@@ -458,11 +501,15 @@ service cloud.firestore {
       allow create: if isValidId(bookingId)
         && isVerified()
         && isValidStayBooking(incoming(), bookingId)
-        && incoming().userId == request.auth.uid
-        && incoming().status == 'Confirmed'
-        && incoming().auditStatus == 'Pending Audit'
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            incoming().userId == request.auth.uid
+            && incoming().status == 'Confirmed'
+            && incoming().auditStatus == 'Pending Audit'
+          )
+        );
 
       allow update: if isValidId(bookingId)
         && isValidStayBooking(incoming(), bookingId)
@@ -482,7 +529,42 @@ service cloud.firestore {
       allow delete: if isValidId(bookingId) && isAdmin();
     }
 
-    // Guide Hire Requests & Counter-Offers
+    // Open Traveler Trip Board (PII-Free Public Leads for Guide Proposals)
+    match /openTourRequests/{requestId} {
+      allow get: if isValidId(requestId) && (
+        existing().status == 'Open' || isOwner(existing().userId) || isAdmin()
+      );
+      allow list: if existing().status == 'Open'
+        || isBootstrappedAdmin()
+        || (isVerified() && existing().userId == request.auth.uid);
+
+      allow create: if isValidId(requestId)
+        && isVerified()
+        && isValidOpenTourRequest(incoming(), requestId)
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'Open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(requestId)
+        && isValidOpenTourRequest(incoming(), requestId)
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(existing().userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'budgetDailyBdt', 'notes', 'preferredDate', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(requestId) && (isOwner(existing().userId) || isAdmin());
+    }
+
+    // Guide Hire Requests, Outbound Guide Proposals & Multi-Round Negotiations
     match /guideBookings/{bookingId} {
       allow get: if isValidId(bookingId) && (
         isOwner(existing().userId) || isOwner(existing().guideOwnerUid) || isAdmin()
@@ -494,10 +576,13 @@ service cloud.firestore {
       allow create: if isValidId(bookingId)
         && isVerified()
         && isValidGuideBooking(incoming(), bookingId)
-        && incoming().userId == request.auth.uid
-        && incoming().status == 'Requested'
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().userId == request.auth.uid && incoming().status == 'Requested') ||
+          (incoming().guideOwnerUid == request.auth.uid && incoming().status == 'Guide Proposal')
+        );
 
       allow update: if isValidId(bookingId)
         && isValidGuideBooking(incoming(), bookingId)
@@ -510,17 +595,30 @@ service cloud.firestore {
         && (
           isAdmin() || (
             !(existing().status in ['Completed', 'Declined']) && (
-              // Tier 1: Traveler accepts counter-offer or cancels
+              // Tier 1: Traveler accepts proposal/counter, sends counter-wage, declines, or chats
               (
                 isOwner(existing().userId)
-                && incoming().status in ['Confirmed', 'Declined']
-                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rateBdt', 'updatedAt'])
+                && (
+                  incoming().status in ['Confirmed', 'Traveler Countered', 'Declined']
+                  || incoming().status == existing().status
+                )
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'rateBdt', 'offeredFeeBdt', 'counterFeeBdt',
+                  'counterNote', 'negotiationHistory', 'logisticsBreakdown',
+                  'chatMessages', 'updatedAt'
+                ])
               ) ||
-              // Tier 2: Assigned Guide accepts, counters, completes, or declines
+              // Tier 2: Assigned Guide accepts, sends wage counter-offer, completes, declines, or chats
               (
                 isOwner(existing().guideOwnerUid)
-                && incoming().status in ['Countered', 'Confirmed', 'Completed', 'Declined']
-                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'counterFeeBdt', 'counterNote', 'rateBdt', 'updatedAt'])
+                && (
+                  incoming().status in ['Countered', 'Confirmed', 'Completed', 'Declined']
+                  || incoming().status == existing().status
+                )
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'counterFeeBdt', 'counterNote', 'rateBdt',
+                  'negotiationHistory', 'logisticsBreakdown', 'chatMessages', 'updatedAt'
+                ])
               )
             )
           )
@@ -551,10 +649,14 @@ service cloud.firestore {
       allow create: if isValidId(quoteId)
         && isVerified()
         && isValidTripQuote(incoming(), quoteId)
-        && incoming().userId == request.auth.uid
-        && incoming().status == 'Pending Dispatch'
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            incoming().userId == request.auth.uid
+            && incoming().status == 'Pending Dispatch'
+          )
+        );
 
       allow update: if isValidId(quoteId)
         && isAdmin()
@@ -569,8 +671,8 @@ service cloud.firestore {
 
     // Emergency Advisories & Top Banner Broadcasts
     match /weatherAlerts/{alertId} {
-      allow get: if isValidId(alertId) && existing().region is string;
-      allow list: if existing().region is string;
+      allow get: if isValidId(alertId) && (existing().severity in ['Advisory', 'Watch', 'Clear'] || isAdmin());
+      allow list: if existing().severity in ['Advisory', 'Watch', 'Clear'] || isBootstrappedAdmin();
       allow create: if isValidId(alertId)
         && isAdmin()
         && isValidWeatherAlert(incoming(), alertId)
@@ -621,10 +723,16 @@ service cloud.firestore {
 
     // Live Destination Conditions & Permits
     match /destinationConditions/{destId} {
-      allow get: if isValidId(destId) && existing().liveCondition is string;
-      allow list: if existing().liveCondition is string;
+      allow get: if isValidId(destId) && (existing().crowdMeter in ['Low', 'Moderate', 'Peak Season'] || isAdmin());
+      allow list: if existing().crowdMeter in ['Low', 'Moderate', 'Peak Season'] || isBootstrappedAdmin();
       allow create: if isValidId(destId)
-        && isAdmin()
+        && (
+          isAdmin() || (
+            isVerified()
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'guide'
+          )
+        )
         && isValidDestinationPatch(incoming(), destId)
         && incoming().updatedAt == request.time;
       allow update: if isValidId(destId)

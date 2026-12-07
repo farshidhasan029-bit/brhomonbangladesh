@@ -27,7 +27,7 @@ export interface Destination {
   slug: string;
   name: string;
   nameBn: string;
-  division: 'Sylhet' | 'Chattogram' | 'Khulna' | 'Barishal' | 'Rajshahi';
+  division: 'Sylhet' | 'Chattogram' | 'Khulna' | 'Barishal' | 'Rajshahi' | 'Dhaka' | 'Rangpur' | 'Mymensingh';
   district: string;
   districtBn: string;
   upazila: string;
@@ -809,6 +809,197 @@ export const DESTINATIONS: Destination[] = [
     ],
     mapPosition: { x: 162, y: 288 },
   },
+  {
+    id: 'panam-nagar',
+    slug: 'panam-nagar',
+    name: 'Panam Nagar & Sonargaon Heritage',
+    nameBn: 'পানাম নগর ও সোনারগাঁও ঐতিহ্য',
+    division: 'Dhaka',
+    district: 'Narayanganj',
+    districtBn: 'নারায়ণগঞ্জ',
+    upazila: 'Sonargaon',
+    upazilaBn: 'সোনারগাঁও',
+    regionId: 'heritage-plains',
+    regionLabel: 'Central Heritage',
+    pace: 'Cultural Immersion',
+    coordinates: '23.6558° N, 90.6053° E',
+    latLng: { lat: 23.6558, lng: 90.6053 },
+    durationDays: 1,
+    durationNights: 0,
+    priceBdt: 2400,
+    bestWindow: 'Year-round',
+    liveCondition: 'Archaeological Walk Open · Muslin Guilds Active',
+    crowdMeter: 'Moderate',
+    permitRules: ['Department of Archaeology entry ticket required at Panam City gate.'],
+    leaveNoTrace: 'Preserve antique brick surfaces; no graffiti or resting on 19th-century balconies.',
+    transitFromDhaka: '1.5h Highway Express Coach from Gulistan',
+    maxGroupSize: 15,
+    image: '/src/assets/images/panam_nagar_heritage_1796659428132.jpg',
+    imageAlt: 'Colonial merchant mansions and terracotta brick colonnades in historic Panam Nagar, Sonargaon',
+    kicker: '15th-Century Golden Bengal Capital',
+    summary:
+      'Walk the historic brick merchant avenues of Panam City, explore the Zainul Abedin Folk Art Museum in Sonargaon, and witness traditional Jamdani muslin master weavers along the Meghna river.',
+    summaryBn:
+      'প্রাচীন বাংলার রাজধানী সোনারগাঁওয়ের পানাম নগরের লাল ইটের প্রাসাদ, লোক ও কারুশিল্প জাদুঘর এবং জামদানি পল্লী পরিদর্শন।',
+    highlights: [
+      'Preserved 19th-century colonial & neoclassical merchant mansions',
+      'Sonargaon royal palace and wooden barge heritage collection',
+      'Master Jamdani handloom weaving studio along the river',
+    ],
+    included: [
+      'AC private transport from Dhaka hub',
+      'Museum & archaeological monument entry passes',
+      'Traditional Meghna river hilsa lunch and afternoon sweets',
+      'Certified heritage architectural docent',
+    ],
+    itinerary: [
+      {
+        day: 1,
+        title: 'Panam City Walk & Jamdani Weavers',
+        summary:
+          'Morning departure from Dhaka, walking tour of Panam Nagar, traditional lunch, and afternoon visit to Sonargaon Folk Art Museum & Jamdani village.',
+        stay: 'Evening Return to Dhaka',
+      },
+    ],
+    seasons: [
+      { season: 'Winter Clear', months: 'Nov – Feb', climate: '16°C – 26°C', status: 'Optimal' },
+      { season: 'Spring Cultural', months: 'Mar – May', climate: '24°C – 34°C', status: 'Optimal' },
+      { season: 'Monsoon Green', months: 'Jun – Aug', climate: '25°C – 32°C', status: 'Monsoon Lush' },
+    ],
+    mapPosition: { x: 195, y: 195 },
+  },
+  {
+    id: 'kantajew-temple',
+    slug: 'kantajew-temple',
+    name: 'Kantajew Terracotta Temple & Ramsagar',
+    nameBn: 'কান্তজীউ টেরাকোটা মন্দির ও রামসাগর',
+    division: 'Rangpur',
+    district: 'Dinajpur',
+    districtBn: 'দিনাজপুর',
+    upazila: 'Kaharole',
+    upazilaBn: 'কাহারোল',
+    regionId: 'heritage-plains',
+    regionLabel: 'Northern Plains',
+    pace: 'Cultural Immersion',
+    coordinates: '25.7892° N, 88.6631° E',
+    latLng: { lat: 25.7892, lng: 88.6631 },
+    durationDays: 2,
+    durationNights: 1,
+    priceBdt: 6800,
+    bestWindow: 'Oct – Mar',
+    liveCondition: 'Restoration Complete · Clear Riverbanks',
+    crowdMeter: 'Low',
+    permitRules: ['Standard archaeological visitor token available at entrance.'],
+    leaveNoTrace: 'Respect sacred temple grounds and pristine lakeside sanctuary birding rules.',
+    transitFromDhaka: '7.5h Ekota Express Train to Dinajpur',
+    maxGroupSize: 12,
+    image: '/src/assets/images/kantajew_terracotta_temple_1796659427872.jpg',
+    imageAlt: 'Ornate 18th-century terracotta relief panels of Kantajew Navaratna Temple in Dinajpur',
+    kicker: '18th-Century Terracotta Masterpiece',
+    summary:
+      'Marvel at thousands of intricate terracotta plaques portraying ancient Bengal epics at Kantajew Temple, and cycle through the royal sal forests of Ramsagar National Park.',
+    summaryBn:
+      'অষ্টাদশ শতাব্দীর পোড়ামাটির অলংকরণে সমৃদ্ধ কান্তজীউ মন্দির এবং রামসাগর দিঘির শান্ত প্রাকৃতিক পরিবেশ অন্বেষণ।',
+    highlights: [
+      'Unbroken terracotta relief panels depicting Ramayana & Mahabharata folklore',
+      'Sunset bicycle tour around the vast historical Ramsagar Lake',
+      'Dinajpur aromatic Kataribhog rice & seasonal lychee orchards',
+    ],
+    included: [
+      'Ekota Express AC train transit and regional transport',
+      '1 night at heritage bungalow retreat',
+      '4 traditional northern banquets with seasonal farm produce',
+      'Archaeological specialist guide',
+    ],
+    itinerary: [
+      {
+        day: 1,
+        title: 'Kantajew Temple & Dheepa River',
+        summary:
+          'Morning arrival via train, guided walking exploration of the terracotta reliefs, and sunset tea beside the Dheepa river.',
+        stay: 'Heritage Bungalow, Dinajpur',
+      },
+      {
+        day: 2,
+        title: 'Ramsagar National Lake & Return',
+        summary:
+          'Dawn birdwatching around Ramsagar lake, visiting local terracotta artisans, and evening return train to Dhaka.',
+        stay: 'Overnight Return Transit',
+      },
+    ],
+    seasons: [
+      { season: 'Autumn Harvest', months: 'Sep – Nov', climate: '18°C – 28°C', status: 'Optimal' },
+      { season: 'Winter Crisp', months: 'Dec – Feb', climate: '9°C – 22°C', status: 'Optimal' },
+      { season: 'Monsoon Lotus', months: 'Jun – Aug', climate: '24°C – 31°C', status: 'Monsoon Lush' },
+    ],
+    mapPosition: { x: 125, y: 70 },
+  },
+  {
+    id: 'birishiri-susang',
+    slug: 'birishiri-susang',
+    name: 'Birishiri Ceramic Lake & Garo Hills',
+    nameBn: 'বিরিশিরি চিনামাটির হ্রদ ও গারো পাহাড়',
+    division: 'Mymensingh',
+    district: 'Netrokona',
+    districtBn: 'নেত্রকোণা',
+    upazila: 'Durgapur',
+    upazilaBn: 'দুর্গাপুর',
+    regionId: 'heritage-plains',
+    regionLabel: 'Garo Foothills',
+    pace: 'Active Trek',
+    coordinates: '25.1234° N, 90.6872° E',
+    latLng: { lat: 25.1234, lng: 90.6872 },
+    durationDays: 2,
+    durationNights: 1,
+    priceBdt: 7500,
+    bestWindow: 'Oct – Apr',
+    liveCondition: 'Turquoise Ceramic Waters Clear · Trail Accessible',
+    crowdMeter: 'Low',
+    permitRules: ['Check-in at Durgapur Thana prior to crossing to border foothill trails.'],
+    leaveNoTrace: 'Keep ceramic lake embankments pristine; zero plastic or glass in quarry lakes.',
+    transitFromDhaka: '5.5h Coach + Local Tuk-Tuk / Boat',
+    maxGroupSize: 14,
+    image: '/src/assets/images/birishiri_ceramic_lake_1796659429068.jpg',
+    imageAlt: 'Turquoise blue waters of the Birishiri ceramic clay lake surrounded by white clay cliffs in Durgapur',
+    kicker: 'Turquoise Waters of the Shomeshwari',
+    summary:
+      'Cross the crystal-clear Shomeshwari river on wooden boats to witness the vivid turquoise waters of the Birishiri ceramic lake, surrounded by rolling hills of the indigenous Garo and Hajong communities.',
+    summaryBn:
+      'সোমেশ্বরী নদী পেরিয়ে বিরিশিরির নীল চিনামাটির হ্রদ ও গারো-হাজং সংস্কৃতির সমৃদ্ধ ইতিহাস অন্বেষণ।',
+    highlights: [
+      'Turquoise blue ceramic clay lake and white kaolin cliff panorama',
+      'Wooden rowboat crossing on the transparent gravel bed of Shomeshwari river',
+      'Birishiri Tribal Cultural Academy and indigenous weaving crafts',
+    ],
+    included: [
+      'Express transport from Dhaka to Durgapur and local rickshaw vans',
+      '1 night in eco-resort overlooking the Shomeshwari valley',
+      'All authentic regional meals including bamboo shoots and hill herbs',
+      'Local Garo community guide and river escort',
+    ],
+    itinerary: [
+      {
+        day: 1,
+        title: 'Shomeshwari River Crossing & Ceramic Cliffs',
+        summary:
+          'Morning boat crossing over Shomeshwari river, trek to the white clay cliffs and turquoise lake, and evening cultural story exchange.',
+        stay: 'Eco-Resort, Susang Durgapur',
+      },
+      {
+        day: 2,
+        title: 'Ranikhong Mission & Garo Weaving Return',
+        summary:
+          'Hike to historic Ranikhong church on the Meghalaya hill border, visit Hajong weaving looms, and afternoon return to Dhaka.',
+        stay: 'Evening Return to Dhaka',
+      },
+    ],
+    seasons: [
+      { season: 'Winter Crystal River', months: 'Nov – Feb', climate: '12°C – 24°C', status: 'Optimal' },
+      { season: 'Autumn Breezes', months: 'Sep – Oct', climate: '19°C – 28°C', status: 'Optimal' },
+      { season: 'Monsoon Torrent', months: 'Jun – Aug', climate: '23°C – 29°C', status: 'Monsoon Lush' },
+    ],
+    mapPosition: { x: 198, y: 98 },
+  },
 ];
 
 export const OPERATING_STANDARDS = [
@@ -848,7 +1039,7 @@ export const FIELD_NOTES: FieldNote[] = [
     beforeNote:
       'Previous group tours I joined packed 50 passengers onto loud diesel launches that scared off wildlife.',
     outcomeNote:
-      'With BrhomonBD’s 14-guest timber boat, we paddled into Kotka Creek at 6:00 AM in total silence and spotted spotted deer and an estuarine crocodile within two hours.',
+      'With BhromonBangladesh’s 14-guest timber boat, we paddled into Kotka Creek at 6:00 AM in total silence and spotted spotted deer and an estuarine crocodile within two hours.',
   },
   {
     id: 'note-2',
@@ -870,6 +1061,6 @@ export const FIELD_NOTES: FieldNote[] = [
     beforeNote:
       'Navigating cross-country rail tickets and archaeological permits as foreign visitors felt daunting.',
     outcomeNote:
-      'BrhomonBD linked our Rajshahi heritage circuit straight into Sreemangal’s dawn tea trails with zero transit friction and an extraordinary local docent.',
+      'BhromonBangladesh linked our Rajshahi heritage circuit straight into Sreemangal’s dawn tea trails with zero transit friction and an extraordinary local docent.',
   },
 ];

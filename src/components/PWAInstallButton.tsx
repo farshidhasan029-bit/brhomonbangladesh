@@ -49,7 +49,7 @@ export function PWAInstallButton({ label }: PWAInstallButtonProps) {
               onClick={(e) => e.stopPropagation()}
             >
               <h3 className="font-display text-lg font-semibold text-slate-900">
-                Install BrhomonBD on iPhone / iPad
+                Install BhromonBangladesh on iPhone / iPad
               </h3>
               <p className="mt-2 text-sm text-slate-600 leading-relaxed">
                 1. Tap the <strong>Share</strong> icon in Safari.

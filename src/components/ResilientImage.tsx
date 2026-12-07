@@ -56,7 +56,7 @@ export function ResilientImage({
         </svg>
         <div className="relative z-10 flex items-center gap-2 text-emerald-300 text-xs mb-2">
           <Compass className="w-4 h-4" aria-hidden="true" />
-          <span>{subtitle || 'BrhomonBD Field Archive'}</span>
+          <span>{subtitle || 'BhromonBangladesh Field Archive'}</span>
         </div>
         <p className="relative z-10 font-display text-xl font-semibold text-white">
           {caption || alt}

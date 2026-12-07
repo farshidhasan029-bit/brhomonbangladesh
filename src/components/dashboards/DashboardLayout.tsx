@@ -91,7 +91,7 @@ export function DashboardLayout({
           {/* Contextual Breadcrumb Header */}
           <div className="bg-white border border-slate-200 rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-slate-500 flex items-center gap-2 min-w-0">
-              <span>BrhomonBD</span>
+              <span>BhromonBangladesh</span>
               <span aria-hidden="true">/</span>
               <span className="truncate">{roleTitle}</span>
               <span aria-hidden="true">/</span>
