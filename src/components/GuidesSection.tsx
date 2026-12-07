@@ -203,7 +203,7 @@ export function GuidesSection({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {guides
-            .filter((g) => g.status === 'Active')
+            .filter((g) => g.status === 'Active' && (!selectedDestinationId || g.destinationId === selectedDestinationId))
             .map((guide) => {
               const displayPrice =
                 rateMode === 'package' ? guide.packageRateBdt : guide.dailyRateBdt;
