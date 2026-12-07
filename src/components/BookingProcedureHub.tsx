@@ -52,12 +52,12 @@ export function BookingProcedureHub({
     {
       id: 'destinations-step',
       stepNum: 1,
-      title: lang === 'bn' ? 'গন্তব্য নির্বাচন' : '1. Choose Destination',
-      summary: activeDest ? activeDest.name : 'Select place',
+      title: lang === 'bn' ? '১. কোথায় যাবেন?' : '1. Pick your spot',
+      summary: activeDest ? activeDest.name : 'Choose a place',
       icon: Compass,
       active: false,
       tab: null,
-      actionLabel: lang === 'bn' ? 'গন্তব্য পরিবর্তন' : 'Change Spot',
+      actionLabel: lang === 'bn' ? 'জায়গা বদলান' : 'Change destination',
       onClick: () => {
         const el = document.getElementById('destinations');
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -66,45 +66,45 @@ export function BookingProcedureHub({
     {
       id: 'transit-step',
       stepNum: 2,
-      title: lang === 'bn' ? 'মাল্টি-মোডাল ট্রানজিট' : '2. Transit Routes',
-      summary: `${transitLegsCount} transit legs`,
+      title: lang === 'bn' ? '২. কীভাবে যাবেন?' : '2. How to get there',
+      summary: `${transitLegsCount} travel options`,
       icon: TrainFront,
       active: activePlanTab === 'transit',
       tab: 'transit' as PlanTab,
-      actionLabel: lang === 'bn' ? 'রুট দেখুন' : 'View Routes',
+      actionLabel: lang === 'bn' ? 'রুট দেখুন' : 'See routes',
       onClick: () => onSelectPlanTab('transit'),
     },
     {
       id: 'stays-step',
       stepNum: 3,
-      title: lang === 'bn' ? 'ইকো-রিসোর্ট বুকিং' : '3. Eco-Stays',
-      summary: `${staysCount} approved stays`,
+      title: lang === 'bn' ? '৩. কোথায় থাকবেন?' : '3. Where to stay',
+      summary: `${staysCount} cozy stays`,
       icon: BedDouble,
       active: activePlanTab === 'stays',
       tab: 'stays' as PlanTab,
-      actionLabel: lang === 'bn' ? 'রিসোর্ট বুক করুন' : 'Book Cottage',
+      actionLabel: lang === 'bn' ? 'থাকার জায়গা দেখুন' : 'Browse stays',
       onClick: () => onSelectPlanTab('stays'),
     },
     {
       id: 'guides-step',
       stepNum: 4,
-      title: lang === 'bn' ? 'ভেরিফাইড গাইড ও জীপ' : '4. Guide & 4x4',
-      summary: `${guidesCount} local guides`,
+      title: lang === 'bn' ? '৪. স্থানীয় গাইড' : '4. Meet your local guide',
+      summary: `${guidesCount} friendly guides`,
       icon: UserCheck,
       active: activePlanTab === 'guides',
       tab: 'guides' as PlanTab,
-      actionLabel: lang === 'bn' ? 'গাইড নির্বাচন' : 'Choose Guide',
+      actionLabel: lang === 'bn' ? 'গাইড খুঁজুন' : 'Find a guide',
       onClick: () => onSelectPlanTab('guides'),
     },
     {
       id: 'trips-step',
       stepNum: 5,
-      title: lang === 'bn' ? 'ভাউচার ও ট্রিপস' : '5. Vouchers',
-      summary: `${totalBookingsCount} booked`,
+      title: lang === 'bn' ? '৫. আপনার ট্রিপ পাস' : '5. Your trip passes',
+      summary: `${totalBookingsCount} ready to go`,
       icon: FileText,
       active: activePlanTab === 'trips',
       tab: 'trips' as PlanTab,
-      actionLabel: lang === 'bn' ? 'ভাউচার দেখুন' : 'My Bookings',
+      actionLabel: lang === 'bn' ? 'পাসগুলো দেখুন' : 'View passes',
       onClick: () => onSelectPlanTab('trips'),
     },
   ];
@@ -116,12 +116,12 @@ export function BookingProcedureHub({
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-800 text-emerald-100 uppercase tracking-wider">
-              {lang === 'bn' ? 'সংযুক্ত বুকিং পদ্ধতি' : 'Interlinked Booking Journey'}
+              {lang === 'bn' ? 'আপনার ভ্রমণ সঙ্গী' : 'Your Personal Trip Planner'}
             </span>
-            <span className="text-xs text-slate-400">· 5 Simple Sequential Steps</span>
+            <span className="text-xs text-slate-400">· 5 easy steps to plan your getaway</span>
           </div>
           <h3 className="font-display text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-            <span>{lang === 'bn' ? 'বর্তমান ট্রিপ গন্তব্য:' : 'Active Trip Destination:'}</span>
+            <span>{lang === 'bn' ? 'আপনি যাচ্ছেন:' : "Where you're heading:"}</span>
             <span className="text-emerald-400 underline underline-offset-4 font-semibold">
               {lang === 'bn' ? activeDest?.nameBn : activeDest?.name}
             </span>
@@ -135,7 +135,7 @@ export function BookingProcedureHub({
         {/* Quick Destination Switcher Dropdown */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <label htmlFor="booking-dest-picker" className="text-xs text-slate-300 font-medium">
-            {lang === 'bn' ? 'গন্তব্য পরিবর্তন:' : 'Switch Spot:'}
+            {lang === 'bn' ? 'অন্য কোথাও যাবেন?' : 'Going somewhere else?'}
           </label>
           <select
             id="booking-dest-picker"
@@ -216,7 +216,7 @@ export function BookingProcedureHub({
       <div className="px-5 py-3 bg-white flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-2 text-slate-600">
           <span className="font-semibold text-slate-900">
-            {lang === 'bn' ? 'দ্রুত পদক্ষেপ:' : 'Quick Actions for'} {activeDest?.name}:
+            {lang === 'bn' ? 'এরপর কী করতে চান?' : 'What would you like to do next?'}
           </span>
           <button
             type="button"
