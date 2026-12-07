@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ExternalLink, TrainFront } from 'lucide-react';
 import { MULTI_MODAL_ROUTES, OFFICIAL_TRANSIT_LINKS } from '../data/bangladeshPlatformData';
 import { Lang, TRANSLATIONS } from '../i18n/translations';
@@ -6,13 +6,33 @@ import { Lang, TRANSLATIONS } from '../i18n/translations';
 interface MultiModalTransitProps {
   lang: Lang;
   onSaveOfflineRoute: (routeSummary: string) => void;
+  selectedDestinationId?: string;
+  onSelectDestinationId?: (id: string) => void;
+  onNavigateToTab?: (tab: 'stays' | 'guides' | 'quote') => void;
 }
 
-export function MultiModalTransit({ lang, onSaveOfflineRoute }: MultiModalTransitProps) {
+export function MultiModalTransit({
+  lang,
+  onSaveOfflineRoute,
+  selectedDestinationId,
+  onSelectDestinationId,
+  onNavigateToTab,
+}: MultiModalTransitProps) {
   const t = TRANSLATIONS[lang].transit;
-  const [selectedDestId, setSelectedDestId] = useState(MULTI_MODAL_ROUTES[0].destinationId);
+  const initialId =
+    selectedDestinationId && MULTI_MODAL_ROUTES.some((r) => r.destinationId === selectedDestinationId)
+      ? selectedDestinationId
+      : MULTI_MODAL_ROUTES[0].destinationId;
+  const [selectedDestId, setSelectedDestId] = useState(initialId);
   const [originHub, setOriginHub] = useState<'Dhaka' | 'Chattogram' | 'Sylhet'>('Dhaka');
   const [savedNotice, setSavedNotice] = useState(false);
+
+  // Sync when parent updates selectedDestinationId
+  useEffect(() => {
+    if (selectedDestinationId && MULTI_MODAL_ROUTES.some((r) => r.destinationId === selectedDestinationId)) {
+      setSelectedDestId(selectedDestinationId);
+    }
+  }, [selectedDestinationId]);
 
   const activeRoute = useMemo(
     () =>
@@ -35,7 +55,6 @@ export function MultiModalTransit({ lang, onSaveOfflineRoute }: MultiModalTransi
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium text-emerald-800 mb-2">{t.kicker}</p>
             <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-slate-900 text-balance">
               {t.title}
             </h2>
@@ -79,7 +98,10 @@ export function MultiModalTransit({ lang, onSaveOfflineRoute }: MultiModalTransi
                       <button
                         key={route.destinationId}
                         type="button"
-                        onClick={() => setSelectedDestId(route.destinationId)}
+                        onClick={() => {
+                          setSelectedDestId(route.destinationId);
+                          onSelectDestinationId?.(route.destinationId);
+                        }}
                         className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-sm transition-colors cursor-pointer ${
                           active
                             ? 'bg-emerald-50 border-emerald-700 font-semibold text-slate-900'
@@ -194,6 +216,35 @@ export function MultiModalTransit({ lang, onSaveOfflineRoute }: MultiModalTransi
                 </div>
               ))}
             </div>
+
+            {onNavigateToTab && (
+              <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+                <div>
+                  <p className="font-semibold text-slate-900 text-sm">
+                    Next in your Booking Journey for {activeRoute.destinationName}:
+                  </p>
+                  <p className="text-slate-500 mt-0.5">
+                    Reserve an authentic eco-cottage or coordinate your local 4x4 Jeep / boat guide.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onNavigateToTab('stays')}
+                    className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white font-semibold rounded-xl transition-colors cursor-pointer"
+                  >
+                    3. Book Stays &amp; Houseboats →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateToTab('guides')}
+                    className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl transition-colors cursor-pointer"
+                  >
+                    4. Choose Guide &amp; 4x4 →
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

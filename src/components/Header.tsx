@@ -4,6 +4,7 @@ import {
   Compass,
   Globe,
   HandCoins,
+  HelpCircle,
   LogOut,
   Menu,
   ShieldAlert,
@@ -46,6 +47,7 @@ interface HeaderProps {
   destinations?: Destination[];
   onInspectDestination?: (dest: Destination) => void;
   onSelectDivision?: (division: string) => void;
+  onOpenFeatureGuide?: () => void;
 }
 
 export function Header({
@@ -66,6 +68,7 @@ export function Header({
   destinations,
   onInspectDestination,
   onSelectDivision,
+  onOpenFeatureGuide,
 }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [destinationsDropdownOpen, setDestinationsDropdownOpen] = useState(false);
@@ -325,6 +328,23 @@ export function Header({
 
         {/* Zone 3: Language, 3-Portal Switcher (for guests) & Primary Action */}
         <div className="flex items-center gap-2.5 shrink-0">
+          {onOpenFeatureGuide && (
+            <button
+              type="button"
+              onClick={onOpenFeatureGuide}
+              title={lang === 'bn' ? 'ওয়েবসাইট গাইড ও ফিচার' : 'Website Guide & Features'}
+              aria-label="Website Guide & Features"
+              className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                isGuestAdminScreen
+                  ? 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <HelpCircle className="w-3.5 h-3.5 text-emerald-800" />
+              <span>{lang === 'bn' ? 'গাইড' : 'Features'}</span>
+            </button>
+          )}
+
           {onToggleLang && (
             <div
               className={`hidden sm:inline-flex items-center p-0.5 rounded-lg text-xs border ${
@@ -573,6 +593,20 @@ export function Header({
               {item.label}
             </button>
           ))}
+
+          {onOpenFeatureGuide && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenFeatureGuide();
+                setMobileOpen(false);
+              }}
+              className="w-full text-left py-2 px-3 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-900 hover:bg-emerald-100 flex items-center gap-2 cursor-pointer"
+            >
+              <HelpCircle className="w-4 h-4 text-emerald-800" />
+              <span>{lang === 'bn' ? 'ওয়েবসাইট গাইড ও সমস্ত ফিচার' : 'Website Guide & All Features'}</span>
+            </button>
+          )}
 
           {userRole === 'guest' && onSelectPortal && (
             <div className="pt-2 border-t border-slate-100 space-y-1">

@@ -75,6 +75,7 @@ import { AuthAccountModal } from './components/AuthAccountModal';
 import { PendingGuideApplication, PortalAuthView } from './components/PortalAuthView';
 import { DestinationModal } from './components/DestinationModal';
 import { OfflineVaultModal } from './components/OfflineVaultModal';
+import { WebsiteFeatureGuideModal } from './components/WebsiteFeatureGuideModal';
 import { SavedStayBooking } from './components/StaysSection';
 import {
   BookingChatMessage,
@@ -216,6 +217,7 @@ export default function App() {
   const [userProfile, setUserProfile] = useState<UserAccountProfile | null>(null);
   const [backendSession, setBackendSession] = useState<BackendSessionInfo | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [featureGuideOpen, setFeatureGuideOpen] = useState(false);
   const dbSeededRef = useRef(false);
 
   // Shared live platform state synced across Traveler, Tour Guide & Admin dashboards
@@ -1785,6 +1787,33 @@ export default function App() {
         onSignOut={handleSignOut}
         destinations={destinations}
         onInspectDestination={(dest) => setActiveModalDest(dest)}
+        onOpenFeatureGuide={() => setFeatureGuideOpen(true)}
+      />
+
+      <WebsiteFeatureGuideModal
+        isOpen={featureGuideOpen}
+        onClose={() => setFeatureGuideOpen(false)}
+        lang={lang}
+        onSelectFeatureAction={(act) => {
+          if (act === 'traveler') {
+            navigateToPortal('traveler');
+          } else if (act === 'guide') {
+            navigateToPortal('guide');
+          } else if (act === 'admin') {
+            navigateToPortal('admin');
+          } else if (act === 'live-map') {
+            navigateToPortal('traveler');
+            setActiveSection('live-map');
+          } else if (act === 'stays') {
+            navigateToPortal('traveler');
+            setActiveSection('stays');
+          } else if (act === 'vault') {
+            setVaultOpen(true);
+          } else if (act === 'safety') {
+            navigateToPortal('traveler');
+            setActiveSection('safety');
+          }
+        }}
       />
 
       {/* Role-isolated Portal Session Indicator Banner */}
@@ -2207,6 +2236,8 @@ export default function App() {
         lang={lang}
         destination={activeModalDest}
         isAdded={activeModalDest ? selectedTripIds.includes(activeModalDest.id) : false}
+        stays={stays}
+        guides={guides}
         onClose={() => setActiveModalDest(null)}
         onToggleTrip={handleToggleTrip}
         onBookNow={handleBookExpedition}

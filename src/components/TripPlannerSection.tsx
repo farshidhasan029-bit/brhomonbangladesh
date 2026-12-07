@@ -171,9 +171,6 @@ export function TripPlannerSection({
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium text-emerald-800 mb-2">
-              Custom Route Builder · Instant BDT &amp; USD Estimate
-            </p>
             <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-slate-900 text-balance">
               Compose your Bangladesh expedition and request a locked quote
             </h2>

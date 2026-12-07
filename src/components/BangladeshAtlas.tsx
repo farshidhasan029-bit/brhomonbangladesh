@@ -36,6 +36,7 @@ interface BangladeshAtlasProps {
   onSelectRegion: (region: RegionId) => void;
   onJumpToExpeditions: () => void;
   onInspectDestination: (dest: Destination) => void;
+  onStartBooking?: (dest: Destination) => void;
   lang?: Lang;
 }
 
@@ -466,6 +467,7 @@ function AtlasInner({
   onSelectRegion,
   onJumpToExpeditions,
   onInspectDestination,
+  onStartBooking,
   lang = 'en',
   hasKey,
 }: AtlasInnerProps) {
@@ -586,11 +588,6 @@ function AtlasInner({
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 space-y-7">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium text-emerald-800 mb-1.5">
-              {lang === 'bn'
-                ? 'লাইভ গুগল ম্যাপ ও রুট নেভিগেটর'
-                : 'Live Google Maps · Street View, Traffic & Live Directions'}
-            </p>
             <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-slate-900 text-balance">
               {lang === 'bn'
                 ? 'সারা বাংলাদেশের লাইভ মানচিত্র, স্যাটেলাইট ভিউ ও রুট খুঁজুন'
@@ -898,22 +895,29 @@ function AtlasInner({
               <p className="text-xs text-slate-600 leading-relaxed">
                 {focusedDestination.transitFromDhaka}
               </p>
-              <p className="font-mono-tabular text-[11px] text-slate-500">
-                GPS: {focusedDestination.coordinates} · {focusedDestination.liveCondition}
-              </p>
-              <div className="flex items-center gap-2 pt-1">
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setRouteEnabled(true)}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-emerald-800 hover:bg-emerald-900 rounded-lg whitespace-nowrap cursor-pointer"
+                  className="flex-1 min-w-[120px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg whitespace-nowrap cursor-pointer transition-colors"
                 >
                   <Navigation className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Plot Live Route</span>
                 </button>
+                {onStartBooking && (
+                  <button
+                    type="button"
+                    onClick={() => onStartBooking(focusedDestination)}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 rounded-lg whitespace-nowrap cursor-pointer transition-colors shadow-xs"
+                  >
+                    <span>Book Trip Here →</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onInspectDestination(focusedDestination)}
-                  className="px-3 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg whitespace-nowrap cursor-pointer"
+                  className="px-3 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg whitespace-nowrap cursor-pointer transition-colors"
                 >
                   Permits &amp; Guide
                 </button>

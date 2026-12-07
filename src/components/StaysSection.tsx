@@ -24,6 +24,8 @@ interface StaysSectionProps {
   lang: Lang;
   stays: StayListing[];
   onConfirmBooking: (booking: SavedStayBooking) => void;
+  selectedDestinationId?: string | null;
+  onNavigateToTab?: (tab: 'transit' | 'guides' | 'quote') => void;
 }
 
 type StayCategoryFilter =
@@ -33,10 +35,17 @@ type StayCategoryFilter =
   | 'Indigenous Homestay'
   | 'Houseboat';
 
-export function StaysSection({ lang, stays, onConfirmBooking }: StaysSectionProps) {
+export function StaysSection({
+  lang,
+  stays,
+  onConfirmBooking,
+  selectedDestinationId,
+  onNavigateToTab,
+}: StaysSectionProps) {
   const t = TRANSLATIONS[lang].stays;
 
   const [category, setCategory] = useState<StayCategoryFilter>('All');
+  const [filterBySelectedDest, setFilterBySelectedDest] = useState(Boolean(selectedDestinationId));
   const [reqGenerator, setReqGenerator] = useState(false);
   const [reqHotWater, setReqHotWater] = useState(false);
   const [reqFamily, setReqFamily] = useState(false);
@@ -54,6 +63,12 @@ export function StaysSection({ lang, stays, onConfirmBooking }: StaysSectionProp
   const filteredStays = useMemo(() => {
     return stays.filter((s) => {
       if (!s.approved) return false;
+      if (filterBySelectedDest && selectedDestinationId) {
+        const matchesDest =
+          s.destinationId === selectedDestinationId ||
+          s.locationLabel.toLowerCase().includes(selectedDestinationId.replace('-', ' '));
+        if (!matchesDest) return false;
+      }
       if (category !== 'All' && s.category !== category) return false;
       if (reqGenerator && !s.generatorBackup) return false;
       if (reqHotWater && !s.hotWaterGeyser) return false;
@@ -61,7 +76,7 @@ export function StaysSection({ lang, stays, onConfirmBooking }: StaysSectionProp
       if (reqMeals && !s.indigenousMealPackage) return false;
       return true;
     });
-  }, [stays, category, reqGenerator, reqHotWater, reqFamily, reqMeals]);
+  }, [stays, category, reqGenerator, reqHotWater, reqFamily, reqMeals, filterBySelectedDest, selectedDestinationId]);
 
   const handleConfirm = (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,7 +119,6 @@ export function StaysSection({ lang, stays, onConfirmBooking }: StaysSectionProp
     <section id="stays" className="py-16 md:py-20 border-t border-slate-200 bg-white">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
         <div className="max-w-2xl mb-8">
-          <p className="text-xs font-medium text-emerald-800 mb-2">{t.kicker}</p>
           <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-slate-900 text-balance">
             {t.title}
           </h2>
@@ -304,13 +318,27 @@ export function StaysSection({ lang, stays, onConfirmBooking }: StaysSectionProp
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setBookingStay(null)}
-                  className="w-full py-2.5 text-xs font-medium text-white bg-emerald-800 rounded-lg cursor-pointer"
-                >
-                  Done
-                </button>
+                <div className="space-y-2 pt-2">
+                  {onNavigateToTab && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBookingStay(null);
+                        onNavigateToTab('guides');
+                      }}
+                      className="w-full py-2.5 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 rounded-lg cursor-pointer transition-colors"
+                    >
+                      Step 4: Hire Local Guide / 4x4 Jeep for this Trip →
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setBookingStay(null)}
+                    className="w-full py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer transition-colors"
+                  >
+                    Done (Saved in My Trips)
+                  </button>
+                </div>
               </div>
             ) : (
               <form onSubmit={handleConfirm} className="space-y-4">

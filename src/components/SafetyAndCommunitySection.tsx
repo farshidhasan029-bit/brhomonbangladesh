@@ -48,7 +48,6 @@ export function SafetyAndCommunitySection({
     <section id="safety" className="py-16 md:py-20 border-t border-slate-200 bg-white">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 space-y-12">
         <div className="max-w-2xl">
-          <p className="text-xs font-medium text-emerald-800 mb-2">{t.kicker}</p>
           <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-slate-900 text-balance">
             {t.title}
           </h2>

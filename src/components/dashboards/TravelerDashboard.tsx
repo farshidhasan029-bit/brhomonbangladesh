@@ -40,6 +40,7 @@ import {
 import { SafetyAndCommunitySection } from '../SafetyAndCommunitySection';
 import { TripPlannerSection } from '../TripPlannerSection';
 import { RegionalDestinationsExplorer } from '../RegionalDestinationsExplorer';
+import { BookingProcedureHub } from '../BookingProcedureHub';
 
 export type PlanTab = 'transit' | 'stays' | 'guides' | 'quote' | 'trips';
 
@@ -200,11 +201,27 @@ export function TravelerDashboard({
     }
   }, [navCommand]);
 
+  const [bookingContextDestId, setBookingContextDestId] = useState<string | null>(
+    selectedTripIds.length > 0 ? selectedTripIds[0] : 'sajek-valley'
+  );
+
   const jumpToSection = (sectionId: string) => {
     const el = document.getElementById(sectionId);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+  };
+
+  const handleStartBookingProcedure = (
+    destId: string,
+    targetTab: PlanTab = 'transit'
+  ) => {
+    if (!selectedTripIds.includes(destId)) {
+      onToggleTrip(destId);
+    }
+    setBookingContextDestId(destId);
+    setPlanTab(targetTab);
+    jumpToSection('plan-trip');
   };
 
   const divisionOptions = useMemo(
@@ -753,10 +770,6 @@ export function TravelerDashboard({
 
           {/* Center-Left Editorial Focal Headline */}
           <div className="max-w-2xl space-y-5 pt-4">
-            <p className="text-xs sm:text-[13px] font-medium tracking-[0.16em] text-amber-100/95">
-              {t.hero.kicker}
-            </p>
-
             <h1
               className="font-display font-semibold tracking-tight text-white text-balance leading-[1.06]"
               style={{ fontSize: 'clamp(2.5rem, 5.2vw, 4.35rem)' }}
@@ -937,86 +950,13 @@ export function TravelerDashboard({
         </div>
       </div>
 
-      {/* Role Portal Entry Strip for Unauthenticated Visitors (Pathao 3-Portal Model) */}
-      {userRole === 'guest' && onOpenPortalLogin && (
-        <section className="max-w-[1140px] w-full mx-auto px-4 sm:px-6 pt-8">
-          <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col gap-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
-              <div>
-                <p className="text-xs font-medium text-emerald-800">
-                  Three Dedicated Role Portals · Separate Login &amp; Workspace
-                </p>
-                <h2 className="font-display text-lg font-semibold text-slate-900">
-                  Choose your BhromonBangladesh portal to sign in
-                </h2>
-              </div>
-              <span className="font-mono-tabular text-xs text-slate-500">
-                {openRequestsLiveCount} open trip leads active
-              </span>
-            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="font-semibold text-slate-900 text-sm">1. Traveler Portal</p>
-                  <p className="text-slate-600 leading-relaxed">
-                    Post open trip requests, set your daily budget, receive guide bids, negotiate
-                    fares, and download server-stamped vouchers.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onOpenPortalLogin('traveler')}
-                  className="w-full py-2 px-3 bg-emerald-800 hover:bg-emerald-900 text-white font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Traveler Sign In / Register
-                </button>
-              </div>
-
-              <div className="p-4 rounded-xl bg-slate-900 text-white border border-slate-800 flex flex-col justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="font-semibold text-white text-sm">2. Tour Guide Partner Portal</p>
-                  <p className="text-slate-300 leading-relaxed">
-                    Go online, browse live traveler leads, send wage + 4x4/boat proposals, handle
-                    counter-offers, and withdraw to bKash/Nagad.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onOpenPortalLogin('guide')}
-                  className="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Tour Guide Partner Login
-                </button>
-              </div>
-
-              <div className="p-4 rounded-xl bg-slate-950 text-slate-100 border border-slate-800 flex flex-col justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="font-semibold text-white text-sm">3. Admin Operations Console</p>
-                  <p className="text-slate-400 leading-relaxed">
-                    Verify Tour Guide NID &amp; Tourist Police clearances, audit MFS transactions,
-                    and pin urgent regional safety alerts.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onOpenPortalLogin('admin')}
-                  className="w-full py-2 px-3 bg-purple-700 hover:bg-purple-600 text-white font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Admin Console Login
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
 
       {/* 2. VERIFIED DESTINATIONS HIGHLIGHTS */}
       <section id="destinations" className="py-16 md:py-20">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 space-y-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="max-w-2xl">
-              <p className="text-xs font-medium text-emerald-800 mb-1.5">{t.discovery.kicker}</p>
               <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-slate-900 text-balance">
                 {t.discovery.title}
               </h2>
@@ -1210,8 +1150,15 @@ export function TravelerDashboard({
                             </button>
                             <button
                               type="button"
+                              onClick={() => handleStartBookingProcedure(dest.id, 'transit')}
+                              className="px-3.5 py-2 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 rounded-lg whitespace-nowrap shrink-0 cursor-pointer shadow-xs transition-colors"
+                            >
+                              Book Trip
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => onInspectDestination(dest)}
-                              className="px-3.5 py-2 text-xs font-medium text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                              className="px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                             >
                               Permits &amp; Guide
                             </button>
@@ -1235,60 +1182,89 @@ export function TravelerDashboard({
         onSelectRegion={setActiveRegion}
         onJumpToExpeditions={() => jumpToSection('destinations')}
         onInspectDestination={onInspectDestination}
+        onStartBooking={(dest) => handleStartBookingProcedure(dest.id, 'transit')}
         lang={lang}
       />
 
       {/* 3. PLAN YOUR JOURNEY HUB (TRANSIT, STAYS, GUIDES, QUOTE & MY TRIPS) */}
       <section id="plan-trip" className="bg-white border-t border-slate-200 pt-14">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div>
-            <p className="text-xs font-medium text-emerald-800 mb-1.5">
-              Practical Journey Logistics
-            </p>
-            <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-slate-900">
-              Plan Your Trip
-            </h2>
-          </div>
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+          <BookingProcedureHub
+            destinations={destinations}
+            activeDestinationId={bookingContextDestId}
+            onSelectDestinationId={(id) => setBookingContextDestId(id)}
+            activePlanTab={planTab}
+            onSelectPlanTab={(tab) => setPlanTab(tab)}
+            totalBookingsCount={totalBookingsCount}
+            staysCount={stays.filter((s) => s.approved).length}
+            guidesCount={guides.filter((g) => g.status === 'Active' || g.status === 'Pending Review').length}
+            transitLegsCount={14}
+            lang={lang}
+            onPostOpenRequest={() => {
+              setReqSubmittedNotice(false);
+              setOpenReqModal(true);
+            }}
+          />
 
-          {/* 5 Focused Tabs — Keeping Page Calm While Preserving Every Capability */}
-          <div
-            className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-xl w-fit"
-            role="tablist"
-            aria-label="Trip planning tools"
-          >
-            {(
-              [
-                { id: 'transit', label: 'Multi-Modal Transit' },
-                { id: 'stays', label: 'Stays & Houseboats' },
-                { id: 'guides', label: 'Verified Guides' },
-                { id: 'quote', label: 'Custom Quote' },
-                { id: 'trips', label: `My Trips (${totalBookingsCount})` },
-              ] as { id: PlanTab; label: string }[]
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={planTab === tab.id}
-                onClick={() => setPlanTab(tab.id)}
-                className={`px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  planTab === tab.id
-                    ? 'bg-emerald-800 text-white'
-                    : 'text-slate-700 hover:text-slate-900'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="pb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div>
+              <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-slate-900">
+                Plan Your Trip
+              </h2>
+            </div>
+
+            {/* 5 Focused Tabs — Keeping Page Calm While Preserving Every Capability */}
+            <div
+              className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-xl w-fit"
+              role="tablist"
+              aria-label="Trip planning tools"
+            >
+              {(
+                [
+                  { id: 'transit', label: 'Multi-Modal Transit' },
+                  { id: 'stays', label: 'Stays & Houseboats' },
+                  { id: 'guides', label: 'Verified Guides' },
+                  { id: 'quote', label: 'Custom Quote' },
+                  { id: 'trips', label: `My Trips (${totalBookingsCount})` },
+                ] as { id: PlanTab; label: string }[]
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={planTab === tab.id}
+                  onClick={() => setPlanTab(tab.id)}
+                  className={`px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    planTab === tab.id
+                      ? 'bg-emerald-800 text-white'
+                      : 'text-slate-700 hover:text-slate-900'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
         {planTab === 'transit' && (
-          <MultiModalTransit lang={lang} onSaveOfflineRoute={onSaveOfflineRoute} />
+          <MultiModalTransit
+            lang={lang}
+            onSaveOfflineRoute={onSaveOfflineRoute}
+            selectedDestinationId={bookingContextDestId || undefined}
+            onSelectDestinationId={(id) => setBookingContextDestId(id)}
+            onNavigateToTab={(tab) => setPlanTab(tab)}
+          />
         )}
 
         {planTab === 'stays' && (
-          <StaysSection lang={lang} stays={stays} onConfirmBooking={onConfirmStayBooking} />
+          <StaysSection
+            lang={lang}
+            stays={stays}
+            onConfirmBooking={onConfirmStayBooking}
+            selectedDestinationId={bookingContextDestId}
+            onNavigateToTab={(tab) => setPlanTab(tab)}
+          />
         )}
 
         {planTab === 'guides' && (
@@ -1318,7 +1294,13 @@ export function TravelerDashboard({
                 </div>
               </div>
             )}
-            <GuidesSection lang={lang} guides={guides} onBookGuide={onBookGuide} />
+            <GuidesSection
+              lang={lang}
+              guides={guides}
+              onBookGuide={onBookGuide}
+              selectedDestinationId={bookingContextDestId}
+              onNavigateToTab={(tab) => setPlanTab(tab)}
+            />
           </div>
         )}
 

@@ -66,9 +66,17 @@ interface GuidesSectionProps {
   lang: Lang;
   guides: TourGuide[];
   onBookGuide: (booking: SavedGuideBooking) => void;
+  selectedDestinationId?: string | null;
+  onNavigateToTab?: (tab: 'transit' | 'stays' | 'quote' | 'trips') => void;
 }
 
-export function GuidesSection({ lang, guides, onBookGuide }: GuidesSectionProps) {
+export function GuidesSection({
+  lang,
+  guides,
+  onBookGuide,
+  selectedDestinationId,
+  onNavigateToTab,
+}: GuidesSectionProps) {
   const t = TRANSLATIONS[lang].guides;
   const [rateMode, setRateMode] = useState<'guide-only' | 'package'>('guide-only');
   const [activeGuide, setActiveGuide] = useState<TourGuide | null>(null);
@@ -162,7 +170,6 @@ export function GuidesSection({ lang, guides, onBookGuide }: GuidesSectionProps)
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium text-emerald-800 mb-2">{t.kicker}</p>
             <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-slate-900 text-balance">
               {t.title}
             </h2>
@@ -406,13 +413,27 @@ export function GuidesSection({ lang, guides, onBookGuide }: GuidesSectionProps)
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveGuide(null)}
-                  className="w-full py-2 text-xs font-medium text-white bg-emerald-800 rounded-lg cursor-pointer"
-                >
-                  Done
-                </button>
+                <div className="space-y-2 pt-2">
+                  {onNavigateToTab && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveGuide(null);
+                        onNavigateToTab('trips');
+                      }}
+                      className="w-full py-2.5 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 rounded-lg cursor-pointer transition-colors"
+                    >
+                      Step 5: View Proposal Status &amp; Vouchers in My Trips →
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setActiveGuide(null)}
+                    className="w-full py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer transition-colors"
+                  >
+                    Done (Saved in My Trips)
+                  </button>
+                </div>
               </div>
             ) : (
               <form onSubmit={handleConfirmGuide} className="space-y-3 text-xs">
