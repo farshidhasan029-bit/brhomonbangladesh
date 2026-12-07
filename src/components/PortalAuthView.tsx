@@ -1045,10 +1045,6 @@ export function PortalAuthView({
                 <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-white text-balance leading-tight">
                   BhromonBangladesh National Control &amp; Safety Governance
                 </h1>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Centralized command workspace overseeing Traveler requests, Tour Guide KYC
-                  clearances, MFS escrow audits, and urgent disaster or BGB checkpost advisories.
-                </p>
               </div>
 
               <div className="space-y-3 pt-4 border-t border-slate-800 text-xs text-slate-300">
@@ -1076,10 +1072,6 @@ export function PortalAuthView({
                   <h2 className="font-display text-2xl font-semibold text-white">
                     Administrator Sign In
                   </h2>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Self-registration is disabled for operational security. Sign in with an
-                    authorized administrator account only.
-                  </p>
                 </div>
                 <KeyRound className="w-5 h-5 text-purple-400 shrink-0 mt-1" aria-hidden="true" />
               </div>
@@ -1095,12 +1087,6 @@ export function PortalAuthView({
                 <ShieldAlert className="w-4 h-4" aria-hidden="true" />
                 <span>{busy ? 'Verifying Clearance...' : 'Verify Administrator with Google'}</span>
               </button>
-
-              <div className="flex items-center gap-3 text-[11px] text-slate-500">
-                <div className="h-px flex-1 bg-slate-800" />
-                <span>OR OPERATOR CREDENTIALS</span>
-                <div className="h-px flex-1 bg-slate-800" />
-              </div>
 
               <form onSubmit={handleEmailSignIn} className="space-y-3.5 text-xs">
                 <div>
