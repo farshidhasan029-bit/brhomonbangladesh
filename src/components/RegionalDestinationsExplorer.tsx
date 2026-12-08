@@ -33,11 +33,11 @@ const REGION_METAS: RegionMeta[] = [
     divisionNameBn: 'রংপুর',
     label: 'North (Rangpur)',
     labelBn: 'উত্তর (রংপুর)',
-    centerText: { x: 125, y: 70 },
-    path: 'M 100,30 C 128,12 155,18 170,40 C 166,66 178,85 160,105 C 136,112 115,95 95,88 C 84,68 92,45 100,30 Z',
+    centerText: { x: 108, y: 66 },
+    path: 'M 72,18 L 86,14 L 96,26 L 116,28 L 136,24 L 154,34 L 166,46 L 162,72 L 154,96 L 132,102 L 106,100 L 82,104 L 68,94 L 62,74 L 58,48 L 64,28 Z',
     signatureDest: 'Teesta River Basin & Kantajew Temple',
     description: 'Ancient terracotta architecture, Kantajew temple & northern silk plains.',
-    descriptionBn: 'কান্তজীউ মন্দির, তিস্তা নদী ও উত্তরাঞ্চলের ঐতিহাসিক টেরাকোটা ঐতিহ্য।',
+    descriptionBn: 'কান্তজীউ মন্দির, তিস্তা নদী ও উত্তরাঞ্চলের ঐতিহিক টেরাকোটা ঐতিহ্য।',
   },
   {
     id: 'north-west',
@@ -45,8 +45,8 @@ const REGION_METAS: RegionMeta[] = [
     divisionNameBn: 'রাজশাহী',
     label: 'West (Rajshahi)',
     labelBn: 'পশ্চিম (রাজশাহী)',
-    centerText: { x: 108, y: 148 },
-    path: 'M 95,92 C 115,98 135,108 156,108 C 150,136 155,162 144,186 C 118,196 94,190 74,175 C 64,142 74,112 95,92 Z',
+    centerText: { x: 102, y: 152 },
+    path: 'M 68,96 L 82,106 L 106,102 L 132,104 L 154,98 L 156,126 L 152,158 L 146,188 L 122,196 L 96,192 L 72,182 L 46,164 L 44,142 L 60,124 Z',
     signatureDest: 'Somapura Mahavihara & Puthia',
     description: 'UNESCO World Heritage Buddhist vihara, silk guilds and mango orchards.',
     descriptionBn: 'সোমপুর মহাবিহার, পুঠিয়ার রাজবাড়ি ও বরেন্দ্র অঞ্চলের ঐতিহ্য।',
@@ -57,8 +57,8 @@ const REGION_METAS: RegionMeta[] = [
     divisionNameBn: 'ময়মনসিংহ',
     label: 'North Central',
     labelBn: 'উত্তর-মধ্য (ময়মনসিংহ)',
-    centerText: { x: 198, y: 98 },
-    path: 'M 166,42 C 190,38 220,44 236,66 C 240,92 232,116 220,136 C 194,146 174,136 160,116 C 158,88 154,64 166,42 Z',
+    centerText: { x: 194, y: 106 },
+    path: 'M 156,80 L 178,76 L 204,78 L 228,84 L 236,104 L 228,128 L 210,136 L 184,136 L 162,126 L 156,104 Z',
     signatureDest: 'Garo Foothills & Susang Durgapur',
     description: 'Birishiri ceramic lakes, indigenous Garo culture & Shomeshwari river.',
     descriptionBn: 'সুসং দুর্গাপুরের চিনামাটির পাহাড়, গারো সংস্কৃতি ও সোমেশ্বরী নদী।',
@@ -69,8 +69,8 @@ const REGION_METAS: RegionMeta[] = [
     divisionNameBn: 'সিলেট',
     label: 'North East (Sylhet)',
     labelBn: 'উত্তর-পূর্ব (সিলেট)',
-    centerText: { x: 278, y: 130 },
-    path: 'M 236,66 C 272,60 306,76 322,106 C 330,136 316,166 295,186 C 264,192 244,176 228,150 C 228,118 228,88 236,66 Z',
+    centerText: { x: 278, y: 128 },
+    path: 'M 230,84 L 260,82 L 296,86 L 322,98 L 328,120 L 314,144 L 300,168 L 284,176 L 266,168 L 252,174 L 238,158 L 232,132 L 238,104 Z',
     signatureDest: 'Tanguar Haor & Sreemangal Tea',
     description: 'Endless rolling emerald tea estates, Ratargul swamp forest & monsoon houseboats.',
     descriptionBn: 'সবুজ চা বাগান, টাঙ্গুয়ার হাওর ও রাতারগুলের জলাবন।',
@@ -81,8 +81,8 @@ const REGION_METAS: RegionMeta[] = [
     divisionNameBn: 'ঢাকা',
     label: 'Central (Dhaka)',
     labelBn: 'কেন্দ্রীয় (ঢাকা)',
-    centerText: { x: 188, y: 195 },
-    path: 'M 156,118 C 180,124 214,134 226,146 C 236,176 230,206 224,232 C 204,250 174,250 154,234 C 144,204 144,162 156,118 Z',
+    centerText: { x: 186, y: 194 },
+    path: 'M 158,128 L 184,138 L 210,138 L 230,132 L 236,160 L 228,192 L 218,224 L 206,246 L 182,254 L 158,244 L 146,216 L 148,188 L 154,158 Z',
     signatureDest: 'Lalbagh Fort & Sonargaon',
     description: 'Mughal riverfront capital, artisan muslin heritage & Padma confluences.',
     descriptionBn: 'সোনারগাঁ পানাম নগরী, লালবাগ কেল্লা ও বুড়িগঙ্গার ঐতিহাসিক ঢাকা।',
@@ -93,8 +93,8 @@ const REGION_METAS: RegionMeta[] = [
     divisionNameBn: 'খুলনা',
     label: 'South West (Khulna)',
     labelBn: 'দক্ষিণ-পশ্চিম (খুলনা)',
-    centerText: { x: 110, y: 280 },
-    path: 'M 74,178 C 104,188 138,194 148,224 C 154,254 148,284 138,344 C 108,358 84,338 68,304 C 58,264 64,214 74,178 Z',
+    centerText: { x: 108, y: 278 },
+    path: 'M 74,184 L 98,194 L 122,198 L 144,190 L 144,218 L 154,246 L 150,282 L 146,320 L 138,348 L 116,356 L 96,350 L 82,356 L 74,336 L 68,296 L 62,250 L 66,212 Z',
     signatureDest: 'Sundarbans Mangrove Forest',
     description: 'Largest mangrove delta on earth, Royal Bengal tigers & quiet tidal creeks.',
     descriptionBn: 'বিশ্বের বৃহত্তম ম্যানগ্রোভ সুন্দরবন, রয়েল বেঙ্গল টাইগার ও কোটকার মোহনা।',
@@ -105,8 +105,8 @@ const REGION_METAS: RegionMeta[] = [
     divisionNameBn: 'বরিশাল',
     label: 'South (Barishal)',
     labelBn: 'দক্ষিণ (বরিশাল)',
-    centerText: { x: 182, y: 310 },
-    path: 'M 154,238 C 178,244 208,238 214,264 C 218,298 214,334 194,364 C 168,364 154,338 144,308 C 144,284 144,258 154,238 Z',
+    centerText: { x: 182, y: 304 },
+    path: 'M 156,246 L 182,256 L 206,248 L 218,274 L 220,312 L 210,344 L 194,360 L 172,364 L 154,350 L 148,320 L 152,282 Z',
     signatureDest: 'Kuakata Daughter of Sea',
     description: 'Rare panoramic beach where you watch sunrise and sunset melt into the ocean.',
     descriptionBn: 'সাগরকন্যা কুয়াকাটা সৈকত, ভাসমান পেয়ারা বাজার ও চর কুকরি-মুকরি।',
@@ -117,8 +117,8 @@ const REGION_METAS: RegionMeta[] = [
     divisionNameBn: 'চট্টগ্রাম',
     label: 'South East (Chattogram)',
     labelBn: 'দক্ষিণ-পূর্ব (চট্টগ্রাম)',
-    centerText: { x: 265, y: 275 },
-    path: 'M 228,154 C 258,174 284,194 294,228 C 314,268 304,318 298,374 C 294,418 280,438 270,428 C 260,388 254,338 244,298 C 234,264 218,238 218,214 C 218,184 224,168 228,154 Z',
+    centerText: { x: 270, y: 278 },
+    path: 'M 238,160 L 252,176 L 266,170 L 284,178 L 296,204 L 316,226 L 324,264 L 320,308 L 310,352 L 298,396 L 290,428 L 280,432 L 274,404 L 270,360 L 260,316 L 244,282 L 222,262 L 220,226 L 230,192 Z',
     signatureDest: 'Sajek, Cox’s Bazar & Saint Martin’s',
     description: 'Longest natural sea beach, misty Kasalong ridges & southern coral reef.',
     descriptionBn: 'কক্সবাজার সমুদ্র সৈকত, সাজেক মেঘের উপত্যকা, বান্দরবান ও সেন্ট মার্টিন।',
@@ -402,9 +402,9 @@ export function RegionalDestinationsExplorer({
                       {/* Subtle spot counter badge */}
                       {count > 0 && !isRegHovered && (
                         <circle
-                          cx={reg.centerText.x + 28}
-                          cy={reg.centerText.y - 4}
-                          r="4"
+                          cx={reg.centerText.x}
+                          cy={reg.centerText.y - 14}
+                          r="3.5"
                           className="fill-rose-500"
                         />
                       )}

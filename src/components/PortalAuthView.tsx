@@ -320,6 +320,8 @@ export function PortalAuthView({
       await reload(firebaseUser);
       const refreshed = auth.currentUser;
       if (refreshed?.emailVerified) {
+        // Force-refresh the ID token so Firestore rules see email_verified == true
+        await refreshed.getIdToken(true);
         let pendingData: {
           uid?: string;
           portal?: DashboardRole;
